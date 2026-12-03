@@ -250,8 +250,8 @@ export default function QuoteWidget() {
           </>
         )}
         <div className="space-y-3">
-          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-3">
-            <div className="min-w-0"><label className={lab}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={todayISO()} required className={inp} /></div>
+          <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-3">
+            <div className="min-w-0 overflow-hidden"><label className={lab}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={todayISO()} required className={inp + " max-w-full"} /></div>
             <div><label className={lab}>Passengers</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-1.5 py-1"><button type="button" onClick={() => setPassengers((n) => Math.max(1, n - 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-xs font-medium w-5 text-center">{passengers}</span><button type="button" onClick={() => setPassengers((n) => Math.min(14, n + 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
           </div>
           <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,0.8fr)] gap-3">
