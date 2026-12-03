@@ -56,17 +56,17 @@ function TimePicker({ value, onChange, className = "" }: { value: string; onChan
   const minutes = ["00","10","20","30","40","50"];
 
   return (
-    <div className={`flex gap-1 items-center ${className}`}>
-      <select value={h12} onChange={(e) => update(e.target.value, min || "00", ampm)} className={inp + " flex-1 min-w-0"} required>
+    <div className={`flex gap-1.5 items-center ${className}`}>
+      <select value={h12} onChange={(e) => update(e.target.value, min || "00", ampm)} className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base focus:outline-none focus:border-yellow-500" required>
         <option value="">Hr</option>
         {hours.map((h) => <option key={h} value={h}>{h}</option>)}
       </select>
-      <span className="text-zinc-400">:</span>
-      <select value={min} onChange={(e) => update(h12 || "12", e.target.value, ampm)} className={inp + " flex-1 min-w-0"} required>
+      <span className="text-zinc-300 text-lg font-medium">:</span>
+      <select value={min} onChange={(e) => update(h12 || "12", e.target.value, ampm)} className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base focus:outline-none focus:border-yellow-500" required>
         <option value="">Min</option>
         {minutes.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
-      <select value={ampm} onChange={(e) => update(h12 || "12", min || "00", e.target.value)} className={inp + " w-[4.5rem]"}>
+      <select value={ampm} onChange={(e) => update(h12 || "12", min || "00", e.target.value)} className="w-20 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base focus:outline-none focus:border-yellow-500">
         <option value="AM">AM</option>
         <option value="PM">PM</option>
       </select>
@@ -249,11 +249,15 @@ export default function QuoteWidget() {
             <div><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Pickup Location</label><AddressInput id="hourly-pickup" value={pickup} onChange={setPickup} placeholder="Starting address" /></div>
           </>
         )}
-        <div className="grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5.5rem_5.5rem] gap-2 items-end">
-          <div className="min-w-0"><label className={lab}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={todayISO()} required className={inp} /></div>
-          <div className="min-w-0"><label className={lab}>Time</label><TimePicker value={time} onChange={setTime} /></div>
-          <div><label className={lab}>Passengers</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1.5"><button type="button" onClick={() => setPassengers((n) => Math.max(1, n - 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-sm font-medium w-6 text-center">{passengers}</span><button type="button" onClick={() => setPassengers((n) => Math.min(14, n + 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
-          <div><label className={lab}>Luggage</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1.5"><button type="button" onClick={() => setLuggage((n) => Math.max(0, n - 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-sm font-medium w-6 text-center">{luggage}</span><button type="button" onClick={() => setLuggage((n) => Math.min(20, n + 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="min-w-0"><label className={lab}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={todayISO()} required className={inp} /></div>
+            <div className="min-w-0"><label className={lab}>Time</label><TimePicker value={time} onChange={setTime} /></div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={lab}>Passengers</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1.5"><button type="button" onClick={() => setPassengers((n) => Math.max(1, n - 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-sm font-medium w-6 text-center">{passengers}</span><button type="button" onClick={() => setPassengers((n) => Math.min(14, n + 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
+            <div><label className={lab}>Luggage</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1.5"><button type="button" onClick={() => setLuggage((n) => Math.max(0, n - 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-sm font-medium w-6 text-center">{luggage}</span><button type="button" onClick={() => setLuggage((n) => Math.min(20, n + 1))} className="w-7 h-7 rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
+          </div>
         </div>
         <div><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Flight number</label><input type="text" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value.toUpperCase())} placeholder="e.g. UA887" className={inp} /></div>
         <div><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Additional note</label><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Gate code, building, child seat, special instructions…" className={inp + " resize-y min-h-[5.5rem]"} /></div>
@@ -262,7 +266,7 @@ export default function QuoteWidget() {
           <div className="p-3 bg-zinc-800/70 border border-yellow-600/20 rounded-xl space-y-3">
             <div><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Return pickup</label><AddressInput id="return-pickup" value={returnPickup} onChange={setReturnPickup} placeholder="Return pickup address" /></div>
             <div><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Return drop-off</label><AddressInput id="return-dropoff" value={returnDropoff} onChange={setReturnDropoff} bias={returnPickup || pickup} placeholder="Return drop-off address" /></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="min-w-0"><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Return date</label><input type="date" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} min={todayISO()} className={inp} /></div>
               <div className="min-w-0"><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Return time</label><TimePicker value={returnTime} onChange={setReturnTime} /></div>
             </div>
