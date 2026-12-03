@@ -53,7 +53,7 @@ function TimePicker({ value, onChange, className = "" }: { value: string; onChan
   };
 
   const hours = ["12","1","2","3","4","5","6","7","8","9","10","11"];
-  const minutes = ["00","10","20","30","40","50"];
+  const minutes = ["00","05","10","15","20","25","30","35","40","45","50","55"];
 
   return (
     <div className={`flex gap-1.5 items-center ${className}`}>
