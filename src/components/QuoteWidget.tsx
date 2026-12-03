@@ -57,16 +57,16 @@ function TimePicker({ value, onChange, className = "" }: { value: string; onChan
 
   return (
     <div className={`flex gap-1.5 items-center ${className}`}>
-      <select value={h12} onChange={(e) => update(e.target.value, min || "00", ampm)} className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base focus:outline-none focus:border-yellow-500" required>
+      <select value={h12} onChange={(e) => update(e.target.value, min || "00", ampm)} className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base h-[42px] focus:outline-none focus:border-yellow-500" required>
         <option value="">Hr</option>
         {hours.map((h) => <option key={h} value={h}>{h}</option>)}
       </select>
       <span className="text-zinc-300 text-lg font-medium">:</span>
-      <select value={min} onChange={(e) => update(h12 || "12", e.target.value, ampm)} className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base focus:outline-none focus:border-yellow-500" required>
+      <select value={min} onChange={(e) => update(h12 || "12", e.target.value, ampm)} className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base h-[42px] focus:outline-none focus:border-yellow-500" required>
         <option value="">Min</option>
         {minutes.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
-      <select value={ampm} onChange={(e) => update(h12 || "12", min || "00", e.target.value)} className="w-20 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base focus:outline-none focus:border-yellow-500">
+      <select value={ampm} onChange={(e) => update(h12 || "12", min || "00", e.target.value)} className="w-20 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 text-base h-[42px] focus:outline-none focus:border-yellow-500">
         <option value="AM">AM</option>
         <option value="PM">PM</option>
       </select>
@@ -251,12 +251,12 @@ export default function QuoteWidget() {
         )}
         <div className="space-y-3">
           <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-3">
-            <div className="min-w-0 overflow-hidden"><label className={lab}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={todayISO()} required className={inp + " max-w-full"} /></div>
-            <div><label className={lab}>Passengers</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-1.5 py-1"><button type="button" onClick={() => setPassengers((n) => Math.max(1, n - 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-xs font-medium w-5 text-center">{passengers}</span><button type="button" onClick={() => setPassengers((n) => Math.min(14, n + 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
+            <div className="min-w-0 overflow-hidden"><label className={lab}>Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={todayISO()} required className={inp + " max-w-full h-[42px]"} /></div>
+            <div><label className={lab}>Passengers</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 h-[42px]"><button type="button" onClick={() => setPassengers((n) => Math.max(1, n - 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-sm font-medium w-5 text-center">{passengers}</span><button type="button" onClick={() => setPassengers((n) => Math.min(14, n + 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
           </div>
           <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,0.8fr)] gap-3">
             <div className="min-w-0"><label className={lab}>Time</label><TimePicker value={time} onChange={setTime} /></div>
-            <div><label className={lab}>Luggage</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-1.5 py-1"><button type="button" onClick={() => setLuggage((n) => Math.max(0, n - 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-xs font-medium w-5 text-center">{luggage}</span><button type="button" onClick={() => setLuggage((n) => Math.min(20, n + 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
+            <div><label className={lab}>Luggage</label><div className="flex items-center justify-between bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2.5 h-[42px]"><button type="button" onClick={() => setLuggage((n) => Math.max(0, n - 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">−</button><span className="text-sm font-medium w-5 text-center">{luggage}</span><button type="button" onClick={() => setLuggage((n) => Math.min(20, n + 1))} className="w-6 h-6 text-sm rounded-full border border-zinc-600 text-zinc-200">+</button></div></div>
           </div>
         </div>
         <div><label className="block text-xs text-zinc-400 mb-1.5 uppercase tracking-wider">Flight number</label><input type="text" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value.toUpperCase())} placeholder="e.g. UA887" className={inp} /></div>
