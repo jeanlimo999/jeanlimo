@@ -3,6 +3,9 @@ import type { MetadataRoute } from "next";
 const pages = [
   "",
   "/houston-black-car-service",
+  "/houston-limo-service",
+  "/houston-car-service",
+  "/houston-airport-transportation",
   "/iah-airport-car-service",
   "/hou-airport-car-service",
   "/houston-to-galveston",
