@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readDriverSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import { rideChatEnabled, rideChatBookingAllowed } from "@/lib/ride-chat";
 
 function toJob(row: any, driverId: string) {
   const guest = row.clients || {};
@@ -32,6 +33,7 @@ function toJob(row: any, driverId: string) {
     flight: row.flight_number || "",
     notes: row.passenger_notes || row.notes || "",
     available: auction,
+    chatEnabled: mine && rideChatEnabled() && rideChatBookingAllowed(String(row.id)),
   };
 }
 
@@ -54,5 +56,5 @@ export async function GET() {
     driver: { id: session.driverId, name: session.name, phone: session.phone },
     jobs,
     available,
-  });
+  }, { headers: { "Cache-Control": "no-store, private" } });
 }

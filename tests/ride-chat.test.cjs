@@ -159,3 +159,35 @@ test("guests use bearer invitation, and dispatcher verification goes to register
   assert.equal((await call({op:"send_code",role:"dispatcher",channel:"dispatch",booking:BK,email:"other@example.test"})).status,200);
   assert.equal(deliveries[0].destination,"office@example.test");
 });
+
+test("driver job response scopes chat buttons to assigned pilot booking",()=>{
+  reset();processMock.env.RIDE_CHAT_LAUNCH_MODE="pilot";processMock.env.RIDE_CHAT_PILOT_BOOKING_ID=BK;
+  const jobsApi=loadLocal("src/app/api/driver/jobs/route.ts",["toJob"],{...helper});
+  assert.equal(jobsApi.toJob(booking,DR).chatEnabled,true);
+  assert.equal(jobsApi.toJob({...booking,id:other},DR).chatEnabled,false);
+  assert.equal(jobsApi.toJob({...booking,assigned_driver_id:other},DR),null);
+  assert.equal(jobsApi.toJob({...booking,assigned_driver_id:null,trip_status:"auction"},DR).chatEnabled,false);
+  processMock.env.RIDE_CHAT_ENABLED="false";assert.equal(jobsApi.toJob(booking,DR).chatEnabled,false);
+});
+test("driver card displays direct Guest Chat and Dispatch Chat only when its server field is true",()=>{
+  const html=readFileSync("public/driver.html","utf8");
+  const cardSource=html.slice(html.indexOf("    function card(j){"),html.indexOf("    function render(){"));
+  const card=vm.runInNewContext(cardSource+"\ncard",{esc:String,whenLabel:()=>"",maps:()=>"",slider:()=>"",tab:"open",encodeURIComponent});
+  const j={bookingId:BK,guestName:"Test"};
+  assert.match(card({...j,chatEnabled:true}),/Guest Chat/);
+  assert.match(card({...j,chatEnabled:true}),/Dispatch Chat/);
+  assert.ok(card({...j,chatEnabled:true}).indexOf("Guest Chat")<card({...j,chatEnabled:true}).indexOf("Pickup"));
+  assert.doesNotMatch(card(j),/Guest Chat|Dispatch Chat/);
+  assert.doesNotMatch(card({...j,chatEnabled:true,available:true}),/Guest Chat|Dispatch Chat/);
+});
+
+test("customer reservations and dispatch board mark only the pilot assigned ride",async()=>{
+  reset();processMock.env.RIDE_CHAT_LAUNCH_MODE="pilot";processMock.env.RIDE_CHAT_PILOT_BOOKING_ID=BK;
+  const fixtures=[{...booking,assigned_driver_id:DR,ride_date:day},{...booking,id:other,assigned_driver_id:DR,ride_date:day},{...booking,id:"55555555-5555-4555-8555-555555555555",assigned_driver_id:null,ride_date:day}];
+  const fakeDb={from(table){let q={select(){return q},eq(){return q},in(){return q},not(){return q},order(){return q},then(resolve,reject){return Promise.resolve({data:table==="bookings"?fixtures:[{id:DR,name:"Test driver",active:true}],error:null}).then(resolve,reject)}};return q;}};
+  const globals={...helper,readSession:()=>customerSession,readDispatchSession:()=>dispatchSession,supabaseAdmin:()=>fakeDb,bookingIsUpcoming:()=>true,NextResponse:{json:data=>data},Date,Intl,Set,Array,Number};
+  const account=loadLocal("src/app/api/account/bookings/route.ts",["GET"],globals);
+  const dispatch=loadLocal("src/app/api/dispatch/board/route.ts",["GET"],globals);
+  assert.equal((await account.GET()).upcoming.map(x=>x.chatEnabled).join(","),"true,false,false");
+  assert.equal((await dispatch.GET()).jobs.map(x=>x.chatEnabled).join(","),"true,false,false");
+});

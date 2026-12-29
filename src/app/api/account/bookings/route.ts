@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { bookingIsUpcoming } from "@/lib/portal";
+import { rideChatEnabled, rideChatBookingAllowed } from "@/lib/ride-chat";
 
 type DriverRow = { id: string; name?: string; phone?: string; vehicle?: string; photo_url?: string };
 
@@ -43,6 +44,7 @@ export async function GET() {
     const d = driversById[b.assigned_driver_id] || null;
     return {
       ...b,
+      chatEnabled: !!b.assigned_driver_id && Boolean(d) && rideChatEnabled() && rideChatBookingAllowed(String(b.id)),
       driverName: d?.name || "",
       driverPhone: d?.phone || "",
       driverVehicle: d?.vehicle || "",
@@ -52,5 +54,5 @@ export async function GET() {
 
   const upcoming = mapped.filter((b) => bookingIsUpcoming(b)).sort((a, b) => when(a) - when(b));
   const history = mapped.filter((b) => !bookingIsUpcoming(b)).sort((a, b) => when(b) - when(a));
-  return NextResponse.json({ upcoming, history });
+  return NextResponse.json({ upcoming, history }, { headers: { "Cache-Control": "no-store, private" } });
 }

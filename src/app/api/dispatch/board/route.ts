@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readDispatchSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
+import { rideChatEnabled, rideChatBookingAllowed } from "@/lib/ride-chat";
 
 function chicagoYmd(d = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(d);
@@ -63,6 +64,7 @@ export async function GET() {
         guestPhone: guest.phone || "",
         vehicle: row.vehicle,
         assignedDriverId: row.assigned_driver_id || "",
+        chatEnabled: !!row.assigned_driver_id && rideChatEnabled() && rideChatBookingAllowed(String(row.id)),
         tripStatus: row.trip_status || row.status || "confirmed",
         confirmation: row.confirmation,
         amountCents: total,
@@ -79,7 +81,7 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ drivers: drivers || [], jobs, revenue });
+    return NextResponse.json({ drivers: drivers || [], jobs, revenue }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Could not load board" }, { status: 500 });
   }

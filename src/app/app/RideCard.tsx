@@ -58,7 +58,7 @@ export default function RideCard({
   const chauffeur = String(b.driverName || "").trim();
   const photo = String(b.driverPhoto || "").trim();
   const initial = (chauffeur || "J").charAt(0).toUpperCase();
-  const chatEnabled = process.env.NEXT_PUBLIC_RIDE_CHAT_ENABLED === "true" && !!b.assigned_driver_id;
+  const chatEnabled = b.chatEnabled === true && !!b.assigned_driver_id;
   const live = ["on_the_way", "on_location", "onboard"].includes(String(b.trip_status || ""));
 
   const avatar = photo ? (

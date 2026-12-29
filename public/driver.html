@@ -55,7 +55,7 @@
   <script>
     const $ = id => document.getElementById(id);
     const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
-    let jobs = [], doneJobs = [], available = [], tab = 'open', driver = null, chatEnabled = false;
+    let jobs = [], doneJobs = [], available = [], tab = 'open', driver = null;
     function esc(s){ return String(s||'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>'); }
     function fmtDate(value){
       const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -113,12 +113,12 @@
     function card(j){
       const digits = String(j.guestPhone||'').replace(/[^0-9+]/g,'');
       const phone = digits ? ' <a href="tel:'+digits+'">'+esc(j.guestPhone)+'</a> <a href="tel:'+digits+'">Call</a> <a href="sms:'+digits+'">Text</a>' : '';
-      const chat = chatEnabled && !j.available && j.bookingId ? '<div style="display:flex;gap:8px;margin-top:12px"><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" href="/ride-chat.html#role=driver&channel=guest&booking='+encodeURIComponent(j.bookingId)+'">Guest chat</a><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" href="/ride-chat.html#role=driver&channel=dispatch&booking='+encodeURIComponent(j.bookingId)+'">Dispatch chat</a></div>' : '';
+      const chat = j.chatEnabled === true && !j.available && j.bookingId ? '<div style="display:flex;gap:8px;margin-top:12px"><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" href="/ride-chat.html#role=driver&channel=guest&booking='+encodeURIComponent(j.bookingId)+'">Guest Chat</a><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" href="/ride-chat.html#role=driver&channel=dispatch&booking='+encodeURIComponent(j.bookingId)+'">Dispatch Chat</a></div>' : '';
       const notes = String(j.notes||'').trim();
       const pay = Number(j.driverPay || 0);
       const fare = pay ? '<div class="when" style="font-size:18px">Your pay $'+pay.toFixed(0)+'</div>' : '';
       const accept = j.available ? '<button class="primary accept" type="button" data-accept="'+esc(j.bookingId)+'" data-leg="'+esc(j.live_leg||'outbound')+'">Accept job</button>' : slider(j) + (tab==='done' ? '' : '<button class="ghost giveback" type="button" data-giveback="'+esc(j.bookingId)+'" data-leg="'+esc(j.live_leg||'outbound')+'" style="width:100%;margin-top:8px">Give back</button>');
-      return '<div class="job"><div class="when">'+esc(whenLabel(j))+'</div>'+fare+'<div>'+esc(j.guestName||'Guest')+phone+'</div><div class="meta">Pickup</div>'+maps(j.pickup)+'<div class="meta">Drop-off</div>'+maps(j.dropoff)+(j.flight?'<div class="meta">Flight: '+esc(j.flight)+'</div>':'')+(j.passengers?'<div class="meta">Passengers: '+esc(j.passengers)+'</div>':'')+(notes?'<div class="meta">Additional note</div><div class="meta note">'+esc(notes)+'</div>':'')+chat+accept+'</div>';
+      return '<div class="job"><div class="when">'+esc(whenLabel(j))+'</div>'+fare+'<div>'+esc(j.guestName||'Guest')+phone+'</div>'+chat+'<div class="meta">Pickup</div>'+maps(j.pickup)+'<div class="meta">Drop-off</div>'+maps(j.dropoff)+(j.flight?'<div class="meta">Flight: '+esc(j.flight)+'</div>':'')+(j.passengers?'<div class="meta">Passengers: '+esc(j.passengers)+'</div>':'')+(notes?'<div class="meta">Additional note</div><div class="meta note">'+esc(notes)+'</div>':'')+accept+'</div>';
     }
     function render(){
       $('tab-open').classList.toggle('on', tab==='open');
@@ -167,8 +167,7 @@
       return data;
     }
     async function load(){
-      const data = await api('/api/driver/jobs');
-      chatEnabled = await api('/api/ride-chat', {cache:'no-store'}).then(r => r.enabled === true).catch(() => false);
+      const data = await api('/api/driver/jobs', {cache:'no-store'});
       driver = data.driver;
       const all = data.jobs || [];
       jobs = all.filter(j => j.tripStatus !== 'dropped_off');
