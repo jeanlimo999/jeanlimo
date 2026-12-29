@@ -71,12 +71,10 @@
     try { draw(await api("list")); }
     catch (e) {
       ready = false; setControls(); notice.textContent = e.message;
-      if (e.status === 428) {
+      if (e.status === 428 && role === "guest") {
         verifying = true; $("verify").hidden = false;
-        $("verify-copy").textContent = role === "dispatcher" ?
-          "We’ll send a six-digit code to your registered email." :
-          "Choose text or email. A six-digit code will go to the contact already on your account.";
-        $("request-code").hidden = role === "dispatcher";
+        $("verify-copy").textContent = "Choose text or email. A six-digit code will go to the contact already on your reservation.";
+        $("request-code").hidden = false;
         timeline.replaceChildren(); fingerprint = "";
         $("status").textContent = "Verify";
         return;
