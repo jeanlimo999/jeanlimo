@@ -21,7 +21,8 @@ type Channel = "guest" | "dispatch";
 export async function GET() {
   const active = rideChatEnabled();
   // A pilot is visible only as a boolean readiness signal; never expose booking IDs.
-  return reply({ enabled: active && process.env.RIDE_CHAT_LAUNCH_MODE === "live", pilot: active && process.env.RIDE_CHAT_LAUNCH_MODE === "pilot" });
+  const pilotConfigured = process.env.RIDE_CHAT_ENABLED === "true" && process.env.RIDE_CHAT_LAUNCH_MODE === "pilot" && uuidPattern.test(process.env.RIDE_CHAT_PILOT_BOOKING_ID || "");
+  return reply({ enabled: active && process.env.RIDE_CHAT_LAUNCH_MODE === "live", pilot: active && process.env.RIDE_CHAT_LAUNCH_MODE === "pilot", pilotConfigured });
 }
 
 export async function POST(req: NextRequest) {

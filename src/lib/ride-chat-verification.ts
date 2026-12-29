@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export type ChatRole = "driver" | "customer" | "dispatcher";
 
 function digest(value: string): string {
-  const secret = process.env.SESSION_SECRET || "";
+  const secret = process.env.RIDE_CHAT_VERIFICATION_SECRET || "";
   if (secret.length < 32) throw new Error("Chat verification is not configured");
   return createHmac("sha256", secret).update("jl-chat-v1\0" + value).digest("hex");
 }

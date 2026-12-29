@@ -12,7 +12,7 @@ function loadLocal(file,names,globals){
     .replace(/^import[^\n]*\n/gm,"").replace(/^export /gm,"");
   return vm.runInNewContext(code+"\n;({"+names.join(",")+"})", globals, {filename:file});
 }
-const processMock = {env:{RIDE_CHAT_ENABLED:"true",RIDE_CHAT_LAUNCH_MODE:"live",RIDE_CHAT_GUEST_SMS_ENABLED:"true",SESSION_SECRET:"a".repeat(48)}};
+const processMock = {env:{RIDE_CHAT_ENABLED:"true",RIDE_CHAT_LAUNCH_MODE:"live",RIDE_CHAT_GUEST_SMS_ENABLED:"true",SESSION_SECRET:"session-for-tests",RIDE_CHAT_VERIFICATION_SECRET:"a".repeat(48)}};
 const helper=loadLocal("src/lib/ride-chat.ts",["rideChatEnabled","hashChatToken","uuidPattern","guestTokenPattern","isChatClosed","issueGuestChatLink","rideChatBookingAllowed"],{
   createHash,randomBytes,process:processMock,console,Date
 });
@@ -77,7 +77,7 @@ const call=(body,origin="https://jeanlimo.com")=>api.POST({
 });
 test("feature fails closed when disabled or secret missing",async()=>{
   reset();processMock.env.RIDE_CHAT_ENABLED="false";assert.equal((await call({})).status,503);
-  processMock.env.RIDE_CHAT_ENABLED="true";const old=processMock.env.SESSION_SECRET;processMock.env.SESSION_SECRET="";assert.equal((await call({})).status,503);processMock.env.SESSION_SECRET=old;
+  processMock.env.RIDE_CHAT_ENABLED="true";const old=processMock.env.RIDE_CHAT_VERIFICATION_SECRET;processMock.env.RIDE_CHAT_VERIFICATION_SECRET="";assert.equal((await call({})).status,503);processMock.env.RIDE_CHAT_VERIFICATION_SECRET=old;
 });
 test("guest link is opaque, hashed, expires and contains no phone or booking id",async()=>{
   reset();const url=await helper.issueGuestChatLink(db(),BK,DR);const issued=new URL(url).hash.split("=")[1];
@@ -125,7 +125,7 @@ test("read receipts only affect the other participant's returned unread rows",as
 
 test("pilot excludes all unrelated bookings and does not send links unless enabled",async()=>{
   reset();processMock.env.RIDE_CHAT_LAUNCH_MODE="pilot";processMock.env.RIDE_CHAT_PILOT_BOOKING_ID=BK;
-  assert.equal((await api.GET()).data.enabled,false);
+  assert.equal((await api.GET()).data.enabled,false);assert.equal((await api.GET()).data.pilot,true);assert.equal((await api.GET()).data.pilotConfigured,true);
   assert.equal((await call({op:"list",role:"driver",booking:other})).status,403);
   assert.equal((await call({op:"list",role:"driver",booking:BK})).status,200);
   processMock.env.RIDE_CHAT_GUEST_SMS_ENABLED="false";

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export function rideChatEnabled() {
-  const secret = process.env.SESSION_SECRET || "";
+  const secret = process.env.RIDE_CHAT_VERIFICATION_SECRET || "";
   return process.env.RIDE_CHAT_ENABLED === "true" && secret.length >= 32 &&
     (process.env.RIDE_CHAT_LAUNCH_MODE === "live" ||
      (process.env.RIDE_CHAT_LAUNCH_MODE === "pilot" && uuidPattern.test(process.env.RIDE_CHAT_PILOT_BOOKING_ID || "")));
