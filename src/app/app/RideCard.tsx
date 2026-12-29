@@ -58,6 +58,7 @@ export default function RideCard({
   const chauffeur = String(b.driverName || "").trim();
   const photo = String(b.driverPhoto || "").trim();
   const initial = (chauffeur || "J").charAt(0).toUpperCase();
+  const chatEnabled = process.env.NEXT_PUBLIC_RIDE_CHAT_ENABLED === "true" && !!b.assigned_driver_id;
   const live = ["on_the_way", "on_location", "onboard"].includes(String(b.trip_status || ""));
 
   const avatar = photo ? (
@@ -130,10 +131,10 @@ export default function RideCard({
           Request Change
         </button>
         <a
-          href={sms(b.driverPhone)}
+          href={chatEnabled ? `/ride-chat.html#role=customer&booking=${encodeURIComponent(b.id)}` : sms(b.driverPhone)}
           className="rounded-xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-3 text-center text-sm font-semibold text-black"
         >
-          {b.driverPhone ? "Message Driver" : "Message Dispatch"}
+          {chatEnabled ? "Chat with Chauffeur" : b.driverPhone ? "Message Driver" : "Message Dispatch"}
         </a>
       </div>
 
