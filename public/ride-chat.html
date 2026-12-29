@@ -20,6 +20,16 @@
       <span class="status" id="status">Connecting</span>
     </header>
     <aside class="privacy"><span aria-hidden="true">◈</span> Only the authorized participants can access this conversation. Do not share your private chat link.</aside>
+    <section class="verify" id="verify" hidden aria-label="Account verification">
+      <h2>Verify your account</h2>
+      <p id="verify-copy">For your privacy, we'll send a six-digit code to the contact already on your account.</p>
+      <button type="button" id="request-code" class="send">Send verification code</button>
+      <form id="verify-form" hidden>
+        <label for="code">Verification code</label>
+        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="6-digit code">
+        <button class="send" type="submit" id="check-code">Verify</button>
+      </form>
+    </section>
     <section class="timeline" id="timeline" aria-label="Conversation" role="log" aria-live="polite"></section>
     <p class="notice" id="notice" role="status">Connecting to your reservation…</p>
     <form id="composer" class="composer">

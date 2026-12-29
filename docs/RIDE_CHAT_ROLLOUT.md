@@ -29,3 +29,15 @@ Prepared from main commit 47cd15d94f49f87f75b1c2946cff2fa0c2da49cb. The feature 
 
 ## Verification
 Nine isolated unit tests passed against mocked records, covering enabled gating, token hashing, expiry, booking isolation, role separation, trip closure, authorization and read receipts. JavaScript and server TypeScript parsed successfully. The supplied patch is tested to apply against the fetched source baseline. A full integration test is still required.
+
+## Step-up verification release
+The first production deployment of the messaging page is published with chat disabled. The verification migration adds a service-role-only table and two SECURITY INVOKER functions to throttle and consume codes atomically. Drivers and signed-in passengers must verify with a one-time SMS sent to their registered account phone. Dispatchers must verify by email. Codes expire in ten minutes, allow five attempts, and are rate-limited to one request per minute and five per account per hour. Verified browser sessions expire after eight hours and are bound to the original login cookie. Guest invitation holders still use their opaque expiring token. No provider errors with message contents are logged.
+
+**Production configuration:**
+- `SESSION_SECRET`: existing server-only secret, at least 32 characters; no Stripe-secret fallback for chat.
+- `RIDE_CHAT_ENABLED=true` plus `RIDE_CHAT_LAUNCH_MODE=pilot` and `RIDE_CHAT_PILOT_BOOKING_ID=<test booking UUID>`: one explicitly designated test reservation only. General UI buttons stay hidden when `NEXT_PUBLIC_RIDE_CHAT_ENABLED` is not true; direct authenticated chat links to the test booking can be used.
+- `RIDE_CHAT_GUEST_SMS_ENABLED`: leave false in pilot. After testing, set true only when ready to append private guest links to real status SMS.
+- For approved broad launch set `RIDE_CHAT_LAUNCH_MODE=live` and `NEXT_PUBLIC_RIDE_CHAT_ENABLED=true` in production only. Keep the preview disabled and preserve existing messaging.
+- To halt chat, set `RIDE_CHAT_ENABLED=false` and redeploy (or remove the live mode and redeploy). No database data needs to be removed.
+
+Run `node --test tests/ride-chat.test.cjs` using Node 24+; the tests use mocked DB, SMS and email. The remote verification migration may be tested with a synthetic hashed subject inside a rolled-back SQL transaction. Do not insert real or synthetic reservations without approval. Before broader activation verify delivery, correct code, role separation, sender/receiver text, location permissions, and read receipts from separate devices using a designated test reservation. Retention policy, pruning, portal-wide authentication/rate limits, and closed-app push notifications remain separate work.
