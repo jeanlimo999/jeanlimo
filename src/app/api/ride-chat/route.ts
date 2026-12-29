@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readSession, readDriverSession, readDispatchSession } from "@/lib/session";
+import { readSession, readDriverSession, readDispatchSession, COOKIE, DRIVER_COOKIE, DISPATCH_COOKIE } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
-import { guestTokenPattern, hashChatToken, isChatClosed, rideChatEnabled, uuidPattern } from "@/lib/ride-chat";
+import { guestTokenPattern, hashChatToken, isChatClosed, rideChatEnabled, rideChatBookingAllowed, uuidPattern } from "@/lib/ride-chat";
+
+import { verificationCookie, verificationIdentity, validVerificationToken, makeVerificationToken, issueVerification, consumeVerification } from "@/lib/ride-chat-verification";
+import type { ChatRole } from "@/lib/ride-chat-verification";
+import { deliverVerification } from "@/lib/ride-chat-delivery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +19,7 @@ type Sender = "customer" | "driver" | "dispatcher";
 type Channel = "guest" | "dispatch";
 
 export async function GET() {
-  return reply({ enabled: rideChatEnabled() });
+  return reply({ enabled: rideChatEnabled() && process.env.RIDE_CHAT_LAUNCH_MODE === "live" });
 }
 
 export async function POST(req: NextRequest) {
@@ -34,7 +38,7 @@ export async function POST(req: NextRequest) {
   } catch { return fail("Invalid request.", 400); }
 
   const op = clean(body.op);
-  if (op !== "list" && op !== "send") return fail("Invalid action.", 400);
+  if (!["list","send","send_code","verify_code"].includes(op)) return fail("Invalid action.", 400);
   const db = supabaseAdmin();
   if (!db) return fail("Messaging is temporarily unavailable.", 503);
 
@@ -44,6 +48,7 @@ export async function POST(req: NextRequest) {
   let sender: Sender;
   let viewerId = "";
   let guestDriverId = "";
+  let dispatcherEmail = "";
 
   if (role === "guest") {
     const token = clean(body.token);
@@ -73,6 +78,7 @@ export async function POST(req: NextRequest) {
     if (!session) return fail("Open Dispatch and sign in first.", 401);
     if (channel !== "dispatch") return deny();
     const email = session.email.trim().toLowerCase();
+    dispatcherEmail = email;
     const { data: account, error } = await db.from("dispatch_users")
       .select("name,active").eq("email", email).maybeSingle();
     if (error) return fail("Messaging is temporarily unavailable.", 503);
@@ -85,8 +91,9 @@ export async function POST(req: NextRequest) {
   } else return deny();
 
   if (!uuidPattern.test(bookingId)) return fail("Invalid reservation.", 400);
+  if (!rideChatBookingAllowed(bookingId)) return fail("Messaging is not available for this reservation yet.", 403);
   const { data: booking, error: bookingError } = await db.from("bookings")
-    .select("id,confirmation,client_id,assigned_driver_id,status,trip_status,ride_date,clients(full_name)")
+    .select("id,confirmation,client_id,assigned_driver_id,status,trip_status,ride_date,clients(full_name,phone)")
     .eq("id", bookingId).maybeSingle();
   if (bookingError) return fail("Messaging is temporarily unavailable.", 503);
   if (!booking?.assigned_driver_id) return deny();
@@ -96,7 +103,7 @@ export async function POST(req: NextRequest) {
   if (role === "driver" && viewerId !== driverId) return deny();
 
   const { data: driver, error: driverError } = await db.from("drivers")
-    .select("name,active").eq("id", driverId).maybeSingle();
+    .select("name,active,phone").eq("id", driverId).maybeSingle();
   if (driverError) return fail("Messaging is temporarily unavailable.", 503);
   if (!driver?.active) return deny();
   const closed = isChatClosed(booking);
@@ -104,6 +111,41 @@ export async function POST(req: NextRequest) {
 
   const rawClient = booking.clients;
   const client = Array.isArray(rawClient) ? rawClient[0] : rawClient;
+  // Existing login authorizes trip ownership, but is not sufficient for private chat.
+  // Step-up verification is bound to the original signed session, never to an entered phone.
+  if (role !== "guest") {
+    const verifiedRole = role as ChatRole;
+    const sessionName = role === "driver" ? DRIVER_COOKIE : role === "customer" ? COOKIE : DISPATCH_COOKIE;
+    const loginToken = req.cookies.get(sessionName)?.value;
+    if (!loginToken) return fail("Sign in again to use ride messaging.", 401);
+    const subject = role === "dispatcher" ? dispatcherEmail : viewerId;
+    const destination = role === "dispatcher" ? dispatcherEmail : String(role === "driver" ? driver.phone || "" : client?.phone || "");
+    const id = verificationIdentity(verifiedRole, subject, loginToken);
+    const cookie = verificationCookie(verifiedRole);
+    const isVerified = validVerificationToken(id, req.cookies.get(cookie)?.value || "");
+    if (op === "send_code") {
+      if (isVerified) return reply({verified:true});
+      if (!destination) return fail("Please contact Jean Limo to confirm your account contact information.", 409);
+      try {
+        const code = await issueVerification(db,id);
+        if (!code) return fail("Please wait before requesting another code. Up to five codes per hour.",429);
+        if (!await deliverVerification(verifiedRole,destination,code))
+          return fail("We could not deliver the code. Please wait a minute or contact Jean Limo.",503);
+        return reply({sent:true});
+      } catch { return fail("Verification is temporarily unavailable.",503); }
+    }
+    if (op === "verify_code") {
+      if(isVerified) return reply({verified:true});
+      try {
+        if(!await consumeVerification(db,id,clean(body.code))) return fail("Invalid or expired code. Try again or request a new one.",400);
+        const response = reply({verified:true});
+        response.cookies.set(cookie,makeVerificationToken(id),{httpOnly:true,sameSite:"strict",secure:process.env.NODE_ENV==="production",path:"/api/ride-chat",maxAge:8*60*60});
+        return response;
+      } catch { return fail("Verification is temporarily unavailable.",503); }
+    }
+    if (!isVerified) return fail("Verify your account before opening private messages.",428);
+  } else if (op !== "list" && op !== "send") return deny();
+
   const otherName = sender === "driver" ?
     (channel === "dispatch" ? "Dispatch" : client?.full_name || "Guest") : driver.name || "Chauffeur";
   const context = { booking: bookingId, channel, viewer: sender, otherName,

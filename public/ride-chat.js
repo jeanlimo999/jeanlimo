@@ -10,7 +10,7 @@
   const back = { customer: "/app", driver: "/driver.html", dispatcher: "/dispatch" };
   if (role === "guest") $("back").hidden = true;
   else $("back").href = back[role] || "/app";
-  let ready = false, active = false, sending = false, terminal = false, fingerprint = "", retry = null;
+  let ready = false, active = false, sending = false, terminal = false, fingerprint = "", retry = null, verifying = false, verificationBusy = false;
   const timeline = $("timeline"), message = $("message"), notice = $("notice");
   const setControls = () => {
     message.disabled = !ready || sending;
@@ -66,13 +66,22 @@
     if (nearBottom || !hadChildren || sending) timeline.scrollTop = timeline.scrollHeight;
   }
   async function refresh() {
-    if (active || terminal || document.hidden || sending) return;
+    if (active || terminal || document.hidden || sending || verifying) return;
     active = true;
     try { draw(await api("list")); }
     catch (e) {
       ready = false; setControls(); notice.textContent = e.message;
+      if (e.status === 428) {
+        verifying = true; $("verify").hidden = false;
+        $("verify-copy").textContent = role === "dispatcher" ?
+          "We’ll send a six-digit code to your registered email." :
+          "We’ll text a six-digit code to your registered phone number.";
+        timeline.replaceChildren(); fingerprint = "";
+        $("status").textContent = "Verify";
+        return;
+      }
       $("status").textContent = "Offline";
-      if (e.status === 401 || e.status === 403 || e.status === 400) terminal = true;
+      if (e.status === 401 || e.status === 403 || e.status === 400 || e.status === 503) terminal = true;
     } finally { active = false; }
   }
   async function send(payload) {
@@ -83,9 +92,41 @@
     try {
       await api("send", {...payload,nonce:retry.nonce});
       retry = null; notice.textContent = ""; return true;
-    } catch (e) { notice.textContent = e.message; return false; }
+    } catch (e) { notice.textContent = e.message; if (e.status === 428) { ready = false; } return false; }
     finally { sending = false; setControls(); }
   }
+  function verificationControls(busy) {
+    verificationBusy = busy;
+    $("request-code").disabled = busy;
+    $("check-code").disabled = busy;
+    $("code").disabled = busy;
+  }
+  async function finishVerification() {
+    verifying = false; $("verify").hidden = true;
+    $("code").value = ""; notice.textContent = "";
+    await refresh();
+  }
+  $("request-code").addEventListener("click", async () => {
+    if (!verifying || verificationBusy) return;
+    verificationControls(true);
+    try {
+      const data = await api("send_code");
+      if (data.verified) { await finishVerification(); return; }
+      $("verify-form").hidden = false;
+      $("request-code").textContent = "Resend code";
+      notice.textContent = "Code sent. Enter it within 10 minutes.";
+    } catch (e) { notice.textContent = e.message; }
+    finally { verificationControls(false); }
+  });
+  $("verify-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const code = $("code").value.trim();
+    if (!verifying || verificationBusy || !/^\d{6}$/.test(code)) return;
+    verificationControls(true);
+    try { await api("verify_code",{code}); await finishVerification(); }
+    catch(e) { notice.textContent = e.message; }
+    finally { verificationControls(false); }
+  });
   $("composer").addEventListener("submit", async e => {
     e.preventDefault(); const text=message.value.trim();
     if (!text) return;

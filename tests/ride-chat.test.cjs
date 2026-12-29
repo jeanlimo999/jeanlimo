@@ -6,31 +6,46 @@ const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {stripTypeScriptTypes} = require("node:module");
 const vm = require("node:vm");
-const {createHash,randomBytes} = require("node:crypto");
+const {createHash,randomBytes,createHmac,randomInt,timingSafeEqual} = require("node:crypto");
 function loadLocal(file,names,globals){
   const code = stripTypeScriptTypes(readFileSync(file,"utf8"),{mode:"strip"})
     .replace(/^import[^\n]*\n/gm,"").replace(/^export /gm,"");
   return vm.runInNewContext(code+"\n;({"+names.join(",")+"})", globals, {filename:file});
 }
-const processMock = {env:{RIDE_CHAT_ENABLED:"true",SESSION_SECRET:"a".repeat(48)}};
-const helper=loadLocal("src/lib/ride-chat.ts",["rideChatEnabled","hashChatToken","uuidPattern","guestTokenPattern","isChatClosed","issueGuestChatLink"],{
+const processMock = {env:{RIDE_CHAT_ENABLED:"true",RIDE_CHAT_LAUNCH_MODE:"live",RIDE_CHAT_GUEST_SMS_ENABLED:"true",SESSION_SECRET:"a".repeat(48)}};
+const helper=loadLocal("src/lib/ride-chat.ts",["rideChatEnabled","hashChatToken","uuidPattern","guestTokenPattern","isChatClosed","issueGuestChatLink","rideChatBookingAllowed"],{
   createHash,randomBytes,process:processMock,console,Date
+});
+const verifyHelper=loadLocal("src/lib/ride-chat-verification.ts",["verificationCookie","verificationIdentity","codeDigest","makeVerificationToken","validVerificationToken","issueVerification","consumeVerification"],{
+  createHmac,randomInt,timingSafeEqual,process:processMock,Buffer,Date
 });
 const BK="11111111-1111-4111-8111-111111111111", DR="22222222-2222-4222-8222-222222222222", CL="33333333-3333-4333-8333-333333333333";
 const token=randomBytes(32).toString("base64url");
 const day=new Date().toISOString().slice(0,10);
 const other="44444444-4444-4444-8444-444444444444";
-let booking,driver,link,driverSession,customerSession,dispatchSession,calls,rows,processEnv;
+let booking,driver,link,driverSession,customerSession,dispatchSession,calls,rows,verified,deliveries,challenge;
 function reset(){
-  processMock.env.RIDE_CHAT_ENABLED="true";
-  booking={id:BK,confirmation:"JL-TEST",assigned_driver_id:DR,client_id:CL,status:"confirmed",trip_status:"on_the_way",ride_date:day,clients:{full_name:"Test guest"}};
-  driver={active:true,name:"Test driver"};
+  processMock.env.RIDE_CHAT_ENABLED="true";processMock.env.RIDE_CHAT_LAUNCH_MODE="live";processMock.env.RIDE_CHAT_GUEST_SMS_ENABLED="true";
+  booking={id:BK,confirmation:"JL-TEST",assigned_driver_id:DR,client_id:CL,status:"confirmed",trip_status:"on_the_way",ride_date:day,clients:{full_name:"Test guest",phone:"5551230100"}};
+  driver={active:true,name:"Test driver",phone:"5551230200"};
   link={booking_id:BK,driver_id:DR,expires_at:new Date(Date.now()+3600000).toISOString()};
   driverSession={driverId:DR}; customerSession={clientId:CL}; dispatchSession={email:"office@example.test"};
-  calls=[];rows=[];
+  calls=[];rows=[];verified=true;deliveries=[];challenge=null;
 }
 function db(){
-  return {from(table){
+  return {rpc(name,args){
+    if(name==="ride_chat_issue_code"){
+      if(challenge) return Promise.resolve({data:false,error:null});
+      challenge={...args,attempts:5,consumed:false};return Promise.resolve({data:true,error:null});
+    }
+    if(name==="ride_chat_verify_code"){
+      if(!challenge||challenge.consumed||challenge.attempts<=0||challenge.p_subject!==args.p_subject||challenge.p_session!==args.p_session) return Promise.resolve({data:false,error:null});
+      challenge.attempts--;
+      if(challenge.p_code!==args.p_code)return Promise.resolve({data:false,error:null});
+      challenge.consumed=true;return Promise.resolve({data:true,error:null});
+    }
+    throw Error("unexpected RPC");
+  },from(table){
     const info={table,filters:{},action:"select"};calls.push(info);
     const q={select(){return q},eq(k,v){info.filters[k]=v;return q},match(v){Object.assign(info.filters,v);return q},order(){return q},limit(){return q},
       neq(k,v){info.not=[k,v];return q},is(k,v){info.is=[k,v];return q},in(k,v){info.in=[k,v];return q},
@@ -42,11 +57,23 @@ function db(){
   }};
 }
 const api = loadLocal("src/app/api/ride-chat/route.ts",["POST","GET"],{
-  ...helper,readSession:()=>customerSession,readDriverSession:()=>driverSession,readDispatchSession:()=>dispatchSession,supabaseAdmin:db,
-  NextResponse:{json:(data,opts)=>({data,status:opts.status,headers:opts.headers})},process:processMock,console,Date,Set,Number
+  ...helper,...verifyHelper,COOKIE:"jl_session",DRIVER_COOKIE:"jl_driver",DISPATCH_COOKIE:"jl_dispatch",
+  deliverVerification:async(role,destination,code)=>{deliveries.push({role,destination,code});return true;},
+  readSession:()=>customerSession,readDriverSession:()=>driverSession,readDispatchSession:()=>dispatchSession,supabaseAdmin:db,
+  NextResponse:{json:(data,opts)=>{const r={data,status:opts.status,headers:opts.headers};r.cookies={set:(name,value,options)=>{r.cookie={name,value,options};}};return r;}},process:processMock,console,Date,Set,Number
 });
 const call=(body,origin="https://jeanlimo.com")=>api.POST({
-  headers:{get:k=>k==="content-type"?"application/json":k==="origin"?origin:null},nextUrl:{origin:"https://jeanlimo.com"},text:async()=>JSON.stringify(body)
+  headers:{get:k=>k==="content-type"?"application/json":k==="origin"?origin:null},nextUrl:{origin:"https://jeanlimo.com"},
+  cookies:{get:name=>{
+    const roles={jl_session:["customer",customerSession?.clientId],jl_driver:["driver",driverSession?.driverId],jl_dispatch:["dispatcher",dispatchSession?.email]};
+    if(roles[name]) return {value:"signed-"+roles[name][0]};
+    if(verified&&name.startsWith("jl_chat_verified_")){
+      const role=name.replace("jl_chat_verified_","");
+      const entry=Object.values(roles).find(x=>x[0]===role);
+      return {value:verifyHelper.makeVerificationToken(verifyHelper.verificationIdentity(role,entry[1],"signed-"+role))};
+    }
+    return undefined;
+  }},text:async()=>JSON.stringify(body)
 });
 test("feature fails closed when disabled or secret missing",async()=>{
   reset();processMock.env.RIDE_CHAT_ENABLED="false";assert.equal((await call({})).status,503);
@@ -94,4 +121,41 @@ test("read receipts only affect the other participant's returned unread rows",as
   reset();rows=[{id:other,sender:"driver",read_at:null}];
   const r=await call({op:"list",role:"guest",token});assert.equal(r.status,200);
   const upd=calls.find(x=>x.action==="update");assert.equal(upd.filters.booking_id,BK);assert.equal(upd.filters.driver_id,DR);assert.equal(upd.filters.channel,"guest");assert.equal(upd.not[1],"customer");assert.equal(upd.in[1][0],other);
+});
+
+test("pilot excludes all unrelated bookings and does not send links unless enabled",async()=>{
+  reset();processMock.env.RIDE_CHAT_LAUNCH_MODE="pilot";processMock.env.RIDE_CHAT_PILOT_BOOKING_ID=BK;
+  assert.equal((await api.GET()).data.enabled,false);
+  assert.equal((await call({op:"list",role:"driver",booking:other})).status,403);
+  assert.equal((await call({op:"list",role:"driver",booking:BK})).status,200);
+  processMock.env.RIDE_CHAT_GUEST_SMS_ENABLED="false";
+  assert.equal(await helper.issueGuestChatLink(db(),BK,DR),null);
+});
+test("unverified authenticated roles cannot read or send; requests never use supplied contacts",async()=>{
+  reset();verified=false;
+  assert.equal((await call({op:"list",role:"driver",booking:BK})).status,428);
+  assert.equal((await call({op:"send",role:"driver",booking:BK,text:"not authorized",nonce:other})).status,428);
+  assert.equal((await call({op:"send_code",role:"driver",booking:BK,phone:"5559999999"})).status,200);
+  assert.equal(deliveries[0].destination,driver.phone);
+  assert.match(deliveries[0].code,/^[0-9]{6}$/);
+  assert.equal((await call({op:"send_code",role:"driver",booking:BK})).status,429);
+  assert.equal(deliveries.length,1);
+  const wrong=deliveries[0].code==="000000"?"000001":"000000";
+  assert.equal((await call({op:"verify_code",role:"driver",booking:BK,code:wrong})).status,400);
+  const result=await call({op:"verify_code",role:"driver",booking:BK,code:deliveries[0].code});
+  assert.equal(result.status,200);
+  assert.equal(result.cookie.options.httpOnly,true);
+  assert.equal(result.cookie.options.sameSite,"strict");
+  const identity=verifyHelper.verificationIdentity("driver",DR,"signed-driver");
+  assert.equal(verifyHelper.validVerificationToken(identity,result.cookie.value),true);
+  assert.equal(verifyHelper.validVerificationToken(verifyHelper.verificationIdentity("driver",DR,"other-session"),result.cookie.value),false);
+  assert.equal(verifyHelper.validVerificationToken(verifyHelper.verificationIdentity("customer",DR,"signed-driver"),result.cookie.value),false);
+  assert.equal((await call({op:"verify_code",role:"driver",booking:BK,code:deliveries[0].code})).status,400);
+});
+test("guests use bearer invitation, and dispatcher verification goes to registered email",async()=>{
+  reset();verified=false;
+  assert.equal((await call({op:"list",role:"guest",token})).status,200);
+  assert.equal((await call({op:"send_code",role:"guest",token})).status,403);
+  assert.equal((await call({op:"send_code",role:"dispatcher",channel:"dispatch",booking:BK,email:"other@example.test"})).status,200);
+  assert.equal(deliveries[0].destination,"office@example.test");
 });
