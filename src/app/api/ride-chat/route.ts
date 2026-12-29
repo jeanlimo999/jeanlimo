@@ -19,7 +19,9 @@ type Sender = "customer" | "driver" | "dispatcher";
 type Channel = "guest" | "dispatch";
 
 export async function GET() {
-  return reply({ enabled: rideChatEnabled() && process.env.RIDE_CHAT_LAUNCH_MODE === "live" });
+  const active = rideChatEnabled();
+  // A pilot is visible only as a boolean readiness signal; never expose booking IDs.
+  return reply({ enabled: active && process.env.RIDE_CHAT_LAUNCH_MODE === "live", pilot: active && process.env.RIDE_CHAT_LAUNCH_MODE === "pilot" });
 }
 
 export async function POST(req: NextRequest) {
