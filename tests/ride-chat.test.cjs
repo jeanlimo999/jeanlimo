@@ -23,14 +23,14 @@ const BK="11111111-1111-4111-8111-111111111111", DR="22222222-2222-4222-8222-222
 const token=randomBytes(32).toString("base64url");
 const day=new Date().toISOString().slice(0,10);
 const other="44444444-4444-4444-8444-444444444444";
-let booking,driver,link,driverSession,customerSession,dispatchSession,calls,rows,verified,deliveries,challenge;
+let booking,driver,link,driverSession,customerSession,dispatchSession,calls,rows,verified,deliveries,challenge,pushes,insertError;
 function reset(){
   processMock.env.RIDE_CHAT_ENABLED="true";processMock.env.RIDE_CHAT_LAUNCH_MODE="live";processMock.env.RIDE_CHAT_GUEST_SMS_ENABLED="true";
   booking={id:BK,confirmation:"JL-TEST",assigned_driver_id:DR,client_id:CL,status:"confirmed",trip_status:"on_the_way",ride_date:day,clients:{full_name:"Test guest",phone:"5551230100",email:"test-guest@example.test"}};
   driver={active:true,name:"Test driver",phone:"5551230200",email:"test-driver@example.test"};
   link={booking_id:BK,driver_id:DR,expires_at:new Date(Date.now()+3600000).toISOString()};
   driverSession={driverId:DR}; customerSession={clientId:CL}; dispatchSession={email:"office@example.test"};
-  calls=[];rows=[];verified=true;deliveries=[];challenge=null;
+  calls=[];rows=[];verified=true;deliveries=[];challenge=null;pushes=[];insertError=null;
 }
 function db(){
   return {rpc(name,args){
@@ -50,7 +50,7 @@ function db(){
     const q={select(){return q},eq(k,v){info.filters[k]=v;return q},match(v){Object.assign(info.filters,v);return q},order(){return q},limit(){return q},
       neq(k,v){info.not=[k,v];return q},is(k,v){info.is=[k,v];return q},in(k,v){info.in=[k,v];return q},
       maybeSingle(){return Promise.resolve({data:table==="bookings"?booking:table==="drivers"?driver:table==="ride_chat_guest_links"?(info.filters.token_hash===helper.hashChatToken(token)?link:null):table==="dispatch_users"?{active:true,name:"Office"}:null,error:null})},
-      insert(v){info.action="insert";info.value=v;return Promise.resolve({error:null})},
+      insert(v){info.action="insert";info.value=v;return Promise.resolve({error:table==="ride_chat_messages"?insertError:null})},
       update(v){info.action="update";info.value=v;return q},
       then(resolve,reject){return Promise.resolve({data:rows,error:null}).then(resolve,reject)}};
     return q;
@@ -58,6 +58,7 @@ function db(){
 }
 const api = loadLocal("src/app/api/ride-chat/route.ts",["POST","GET"],{
   ...helper,...verifyHelper,COOKIE:"jl_session",DRIVER_COOKIE:"jl_driver",DISPATCH_COOKIE:"jl_dispatch",
+  sendRidePush:async(_db,b,sender,channel)=>{pushes.push({booking:b.id,sender,channel});},
   deliverVerification:async(role,destination,code,method)=>{deliveries.push({role,destination,code,method});return true;},
   readSession:()=>customerSession,readDriverSession:()=>driverSession,readDispatchSession:()=>dispatchSession,supabaseAdmin:db,
   NextResponse:{json:(data,opts)=>{const r={data,status:opts.status,headers:opts.headers};r.cookies={set:(name,value,options)=>{r.cookie={name,value,options};}};return r;}},process:processMock,console,Date,Set,Number
@@ -232,4 +233,13 @@ test("production signed-in access fails closed without a strong signing secret",
     delete processMock.env.NODE_ENV;
     processMock.env.SESSION_SECRET=old;
   }
+});
+
+test("new chat message triggers push once; duplicate retry and denied access never send push",async()=>{
+  reset();verified=false;
+  const body={op:"send",role:"customer",booking:BK,nonce:other,kind:"text",text:"hello"};
+  assert.equal((await call(body)).status,200);
+  assert.equal(pushes.length,1);assert.equal(pushes[0].sender,"customer");assert.equal(pushes[0].booking,BK);
+  insertError={code:"23505"};assert.equal((await call(body)).status,200);assert.equal(pushes.length,1);
+  customerSession.clientId=other;assert.equal((await call(body)).status,403);assert.equal(pushes.length,1);
 });

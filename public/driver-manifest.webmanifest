@@ -1,0 +1,25 @@
+{
+  "name": "Jean Limo Driver",
+  "short_name": "Jean Limo Driver",
+  "description": "Houston black car, airport and private chauffeur booking",
+  "start_url": "/driver.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "icons": [
+    {
+      "src": "/jl-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/jl-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "/driver.html"
+}

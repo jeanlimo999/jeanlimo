@@ -27,7 +27,19 @@
     }
     return d;
   }
+  let seenMessages=null;
   function draw(data) {
+    const received=new Set(data.messages.map(m=>m.id));
+    if(seenMessages&&data.messages.some(m=>m.sender!==data.viewer&&!seenMessages.has(m.id))) window.JLRideNotifications?.playSound();
+    seenMessages=received;
+    if(role!=="guest"&&!data.closed){
+      document.querySelector(".shell").dataset.jlRole=role;
+      document.querySelector(".shell").dataset.jlOpenRoom=booking+":"+channel;
+    }else if(data.closed){
+      delete document.querySelector(".shell").dataset.jlRole;
+      delete document.querySelector(".shell").dataset.jlOpenRoom;
+    }
+
     $("person").textContent = data.otherName;
     $("avatar").textContent = data.otherName.trim().slice(0,2).toUpperCase() || "JL";
     $("trip").textContent = "Ride " + data.confirmation;

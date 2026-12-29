@@ -9,7 +9,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
   <title>Ride Messages | Jean Limo</title>
   <link rel="stylesheet" href="/ride-chat.css?v=3">
-  <script src="/ride-chat.js?v=4" defer></script>
+  <link rel="stylesheet" href="/ride-notifications.css?v=1">
+  <script src="/ride-notifications.js?v=1" defer></script>
+  <script src="/ride-chat.js?v=5" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -20,6 +22,8 @@
       <span class="status" id="status">Connecting</span>
     </header>
     <aside class="privacy"><span aria-hidden="true">◈</span> Only the authorized participants can access this conversation. Do not share your private chat link.</aside>
+    <div class="jl-sound-control"><button type="button" data-jl-sound-button aria-pressed="false">Enable sound</button></div>
+    <div class="jl-notification-controls" data-jl-notification-controls hidden><button type="button" data-jl-enable>Enable notifications</button><span data-jl-notification-status role="status"></span></div>
     <section class="verify" id="verify" hidden aria-label="Guest verification">
       <h2>Verify your invitation</h2>
       <p id="verify-copy">For your privacy, we'll send a six-digit code to the contact already on your reservation.</p>

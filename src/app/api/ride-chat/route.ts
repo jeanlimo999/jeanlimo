@@ -5,6 +5,7 @@ import { guestTokenPattern, hashChatToken, isChatClosed, rideChatEnabled, rideCh
 
 import { verificationCookie, verificationIdentity, validVerificationToken, makeVerificationToken, issueVerification, consumeVerification } from "@/lib/ride-chat-verification";
 import { deliverVerification } from "@/lib/ride-chat-delivery";
+import { sendRidePush } from "@/lib/ride-notifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -182,6 +183,10 @@ export async function POST(req: NextRequest) {
     if (error && error.code !== "23505") {
       console.error("Ride chat insert failed", error.code);
       return fail("Message could not be sent. Try again.", 503);
+    }
+    if (!error) {
+      try { await sendRidePush(db, booking, sender, channel); }
+      catch { console.warn("Ride push failed; message was saved"); }
     }
     return reply({ ok: true });
   }

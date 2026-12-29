@@ -377,7 +377,7 @@ export default function DispatchPage() {
           {j.driverPayCents ? ` · ${money(j.driverPayCents)}` : ""}
         </div>
         {j.chatEnabled === true && j.assignedDriverId && j.bookingId && (
-          <a className="mt-3 block w-full rounded-xl border border-[#C4A574]/50 py-2 text-center text-sm text-[#E8D3B0]" href={`/ride-chat.html#role=dispatcher&channel=dispatch&booking=${encodeURIComponent(j.bookingId)}`}>Chat with Chauffeur</a>
+          <a className="mt-3 block w-full rounded-xl border border-[#C4A574]/50 py-2 text-center text-sm text-[#E8D3B0]" data-jl-room={`${j.bookingId}:dispatch`} href={`/ride-chat.html#role=dispatcher&channel=dispatch&booking=${encodeURIComponent(j.bookingId)}`}>Chat with Chauffeur</a>
         )}
         {!completed && j.tripStatus !== "auction" && (
           <button onClick={() => auction(j)} className="mt-3 w-full rounded-xl border border-[#C4A574]/50 py-2 text-sm text-[#E8D3B0]">Send to auction</button>
@@ -431,7 +431,7 @@ export default function DispatchPage() {
 
   return (
     <div className="min-h-screen bg-[#0B0B0C] text-[#F6F1E8]">
-      <div className="mx-auto max-w-xl px-4 pb-16 pt-5">
+      <div className="mx-auto max-w-xl px-4 pb-16 pt-5" data-jl-role="dispatcher">
         <div className="flex items-center justify-between">
           <div className="text-[13px] tracking-[0.16em] text-[#E8D3B0]">JEAN LIMO DISPATCH</div>
           <div className="flex gap-2">
@@ -440,7 +440,7 @@ export default function DispatchPage() {
             <button onClick={() => { setRosterOpen(!rosterOpen); setManualOpen(false); setEditingJob(null); }} className="rounded-full border border-white/10 px-3 py-1 text-xs text-[#9A9388]">Drivers</button>
           </div>
         </div>
-        <div className="mt-4 text-sm text-[#9A9388]">Signed in as {who || "owner"}</div>
+        <div className="mt-4 text-sm text-[#9A9388]">Signed in as {who || "owner"}</div><div className="jl-notification-controls" data-jl-notification-controls hidden><button type="button" data-jl-enable>Enable notifications</button><button type="button" data-jl-sound-button aria-pressed="false">Enable sound</button><span data-jl-notification-status role="status"></span></div>
         {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
         {msg && <p className="mt-3 text-sm text-emerald-400">{msg}</p>}
         <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
