@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0B0B0C" />
   <title>Jean Limo Driver</title>
+  <link rel="manifest" href="/driver-manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/jl-icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jean Limo Driver">
+  <link rel="stylesheet" href="/ride-notifications.css?v=1">
+  <script src="/ride-notifications.js?v=1" defer></script>
   <style>
     :root { --bg:#0B0B0C; --bg2:#141416; --line:rgba(255,255,255,.08); --gold:#C4A574; --gold2:#E8D3B0; --text:#F6F1E8; --muted:#9A9388; --ok:#7DCFB6; --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom); }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -44,11 +50,11 @@
       <p class="sub" id="login-err"></p>
     </div>
   </section>
-  <section class="screen" id="jobs">
+  <section class="screen" id="jobs" data-jl-role="driver">
     <div class="top"><div class="brand">JEAN LIMO</div><button class="ghost" id="signout" type="button">Sign out</button></div>
     <div class="pad">
-      <h1 id="hello">Your jobs</h1>
-      <div class="tabs"><button class="tab on" id="tab-open" type="button">Upcoming</button><button class="tab" id="tab-available" type="button">Available</button><button class="tab" id="tab-done" type="button">Completed</button></div>
+      <h1 id="hello">Your jobs</h1><div class="jl-notification-controls" data-jl-notification-controls hidden><button type="button" data-jl-enable>Enable notifications</button><button type="button" data-jl-sound-button aria-pressed="false">Enable sound</button><span data-jl-notification-status role="status"></span></div>
+      <div class="tabs"><button class="tab on" id="tab-open" data-jl-room="*" type="button">Upcoming</button><button class="tab" id="tab-available" type="button">Available</button><button class="tab" id="tab-done" type="button">Completed</button></div>
       <div id="joblist"></div>
     </div>
   </section>
@@ -113,7 +119,7 @@
     function card(j){
       const digits = String(j.guestPhone||'').replace(/[^0-9+]/g,'');
       const phone = digits ? ' <a href="tel:'+digits+'">'+esc(j.guestPhone)+'</a> <a href="tel:'+digits+'">Call</a> <a href="sms:'+digits+'">Text</a>' : '';
-      const chat = j.chatEnabled === true && !j.available && j.bookingId ? '<div style="display:flex;gap:8px;margin-top:12px"><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" href="/ride-chat.html#role=driver&channel=guest&booking='+encodeURIComponent(j.bookingId)+'">Guest Chat</a><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" href="/ride-chat.html#role=driver&channel=dispatch&booking='+encodeURIComponent(j.bookingId)+'">Dispatch Chat</a></div>' : '';
+      const chat = j.chatEnabled === true && !j.available && j.bookingId ? '<div style="display:flex;gap:8px;margin-top:12px"><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" data-jl-room="'+encodeURIComponent(j.bookingId)+':guest" href="/ride-chat.html#role=driver&channel=guest&booking='+encodeURIComponent(j.bookingId)+'">Guest Chat</a><a class="ghost" style="flex:1;text-align:center;text-decoration:none;color:var(--gold2)" data-jl-room="'+encodeURIComponent(j.bookingId)+':dispatch" href="/ride-chat.html#role=driver&channel=dispatch&booking='+encodeURIComponent(j.bookingId)+'">Dispatch Chat</a></div>' : '';
       const notes = String(j.notes||'').trim();
       const pay = Number(j.driverPay || 0);
       const fare = pay ? '<div class="when" style="font-size:18px">Your pay $'+pay.toFixed(0)+'</div>' : '';

@@ -131,6 +131,7 @@ export default function RideCard({
           Request Change
         </button>
         <a
+          data-jl-room={chatEnabled ? `${b.id}:guest` : undefined}
           href={chatEnabled ? `/ride-chat.html#role=customer&booking=${encodeURIComponent(b.id)}` : sms(b.driverPhone)}
           className="rounded-xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-3 text-center text-sm font-semibold text-black"
         >
