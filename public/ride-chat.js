@@ -75,7 +75,8 @@
         verifying = true; $("verify").hidden = false;
         $("verify-copy").textContent = role === "dispatcher" ?
           "We’ll send a six-digit code to your registered email." :
-          "We’ll text a six-digit code to your registered phone number.";
+          "Choose text or email. A six-digit code will go to the contact already on your account.";
+        $("request-code").hidden = role === "dispatcher";
         timeline.replaceChildren(); fingerprint = "";
         $("status").textContent = "Verify";
         return;
@@ -98,6 +99,7 @@
   function verificationControls(busy) {
     verificationBusy = busy;
     $("request-code").disabled = busy;
+    $("request-email").disabled = busy;
     $("check-code").disabled = busy;
     $("code").disabled = busy;
   }
@@ -106,18 +108,21 @@
     $("code").value = ""; notice.textContent = "";
     await refresh();
   }
-  $("request-code").addEventListener("click", async () => {
+  async function requestVerification(delivery) {
     if (!verifying || verificationBusy) return;
     verificationControls(true);
     try {
-      const data = await api("send_code");
+      const data = await api("send_code",{delivery});
       if (data.verified) { await finishVerification(); return; }
       $("verify-form").hidden = false;
-      $("request-code").textContent = "Resend code";
-      notice.textContent = "Code sent. Enter it within 10 minutes.";
+      $("request-code").textContent = "Text another code";
+      $("request-email").textContent = "Email another code";
+      notice.textContent = data.delivery === "email" ? "Email requested. Check your inbox and spam folder. Enter the latest code within 10 minutes." : "Text requested. Delivery may take a moment. If it doesn’t arrive, wait one minute and try email. Enter the latest code within 10 minutes.";
     } catch (e) { notice.textContent = e.message; }
     finally { verificationControls(false); }
-  });
+  }
+  $("request-code").addEventListener("click", () => requestVerification("sms"));
+  $("request-email").addEventListener("click", () => requestVerification("email"));
   $("verify-form").addEventListener("submit", async e => {
     e.preventDefault();
     const code = $("code").value.trim();

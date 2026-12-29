@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
   if (!uuidPattern.test(bookingId)) return fail("Invalid reservation.", 400);
   if (!rideChatBookingAllowed(bookingId)) return fail("Messaging is not available for this reservation yet.", 403);
   const { data: booking, error: bookingError } = await db.from("bookings")
-    .select("id,confirmation,client_id,assigned_driver_id,status,trip_status,ride_date,clients(full_name,phone)")
+    .select("id,confirmation,client_id,assigned_driver_id,status,trip_status,ride_date,clients(full_name,phone,email)")
     .eq("id", bookingId).maybeSingle();
   if (bookingError) return fail("Messaging is temporarily unavailable.", 503);
   if (!booking?.assigned_driver_id) return deny();
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
   if (role === "driver" && viewerId !== driverId) return deny();
 
   const { data: driver, error: driverError } = await db.from("drivers")
-    .select("name,active,phone").eq("id", driverId).maybeSingle();
+    .select("name,active,phone,email").eq("id", driverId).maybeSingle();
   if (driverError) return fail("Messaging is temporarily unavailable.", 503);
   if (!driver?.active) return deny();
   const closed = isChatClosed(booking);
@@ -122,19 +122,23 @@ export async function POST(req: NextRequest) {
     const loginToken = req.cookies.get(sessionName)?.value;
     if (!loginToken) return fail("Sign in again to use ride messaging.", 401);
     const subject = role === "dispatcher" ? dispatcherEmail : viewerId;
-    const destination = role === "dispatcher" ? dispatcherEmail : String(role === "driver" ? driver.phone || "" : client?.phone || "");
     const id = verificationIdentity(verifiedRole, subject, loginToken);
     const cookie = verificationCookie(verifiedRole);
     const isVerified = validVerificationToken(id, req.cookies.get(cookie)?.value || "");
     if (op === "send_code") {
       if (isVerified) return reply({verified:true});
-      if (!destination) return fail("Please contact Jean Limo to confirm your account contact information.", 409);
+      const method = role === "dispatcher" || body.delivery === "email" ? "email" : "sms";
+      const destination = role === "dispatcher" ? dispatcherEmail : String(
+        method === "email" ? (role === "driver" ? driver.email || "" : client?.email || "") :
+        (role === "driver" ? driver.phone || "" : client?.phone || "")
+      ).trim();
+      if (!destination || (method === "email" && !destination.includes("@"))) return fail("That delivery method is unavailable for your account. Choose the other method or contact Jean Limo.", 409);
       try {
         const code = await issueVerification(db,id);
-        if (!code) return fail("Please wait before requesting another code. Up to five codes per hour.",429);
-        if (!await deliverVerification(verifiedRole,destination,code))
+        if (!code) return fail("Please wait at least 60 seconds between requests. Up to five codes per hour, whether by text or email.",429);
+        if (!await deliverVerification(verifiedRole,destination,code,method))
           return fail("We could not deliver the code. Please wait a minute or contact Jean Limo.",503);
-        return reply({sent:true});
+        return reply({sent:true,delivery:method});
       } catch { return fail("Verification is temporarily unavailable.",503); }
     }
     if (op === "verify_code") {

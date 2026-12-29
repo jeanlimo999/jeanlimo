@@ -49,3 +49,6 @@ Chat uses its own server-only `RIDE_CHAT_VERIFICATION_SECRET` (at least 32 chara
 
 ### Pilot buttons in the portals
 The driver, dispatch and customer booking API responses now carry a per-reservation `chatEnabled` boolean. The server sets it only for an assigned booking allowed by the active launch mode; driver-available auction rows never receive a chat button. All three portals read this field instead of a global browser flag. In pilot mode the buttons appear only for the selected test reservation. Other reservations remain unaffected, and the chat API still enforces session, booking ownership and verification checks independently. The automatic guest-status SMS flag remains unchanged.
+
+### Email verification fallback
+Drivers and passengers can choose either SMS or email, sent exclusively to the registered contact on their account. The two delivery channels share the same per-account cooldown, hourly limit and one-time code database record; the newest requested code supersedes earlier codes. Dispatch remains email-only. The UI distinguishes provider submission from confirmed delivery. Server logs include only non-content delivery metadata (SMS provider message identifier and email acceptance), never verification codes, destination addresses or provider error payloads.

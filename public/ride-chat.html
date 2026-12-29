@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
   <title>Ride Messages | Jean Limo</title>
-  <link rel="stylesheet" href="/ride-chat.css">
-  <script src="/ride-chat.js" defer></script>
+  <link rel="stylesheet" href="/ride-chat.css?v=3">
+  <script src="/ride-chat.js?v=3" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -23,8 +23,8 @@
     <section class="verify" id="verify" hidden aria-label="Account verification">
       <h2>Verify your account</h2>
       <p id="verify-copy">For your privacy, we'll send a six-digit code to the contact already on your account.</p>
-      <button type="button" id="request-code" class="send">Send verification code</button>
-      <form id="verify-form" hidden>
+      <div class="verify-options"><button type="button" id="request-code" class="send">Text me a code</button><button type="button" id="request-email" class="email-code">Email me a code</button></div>
+      <form id="verify-form">
         <label for="code">Verification code</label>
         <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="6-digit code">
         <button class="send" type="submit" id="check-code">Verify</button>

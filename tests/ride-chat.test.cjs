@@ -26,8 +26,8 @@ const other="44444444-4444-4444-8444-444444444444";
 let booking,driver,link,driverSession,customerSession,dispatchSession,calls,rows,verified,deliveries,challenge;
 function reset(){
   processMock.env.RIDE_CHAT_ENABLED="true";processMock.env.RIDE_CHAT_LAUNCH_MODE="live";processMock.env.RIDE_CHAT_GUEST_SMS_ENABLED="true";
-  booking={id:BK,confirmation:"JL-TEST",assigned_driver_id:DR,client_id:CL,status:"confirmed",trip_status:"on_the_way",ride_date:day,clients:{full_name:"Test guest",phone:"5551230100"}};
-  driver={active:true,name:"Test driver",phone:"5551230200"};
+  booking={id:BK,confirmation:"JL-TEST",assigned_driver_id:DR,client_id:CL,status:"confirmed",trip_status:"on_the_way",ride_date:day,clients:{full_name:"Test guest",phone:"5551230100",email:"test-guest@example.test"}};
+  driver={active:true,name:"Test driver",phone:"5551230200",email:"test-driver@example.test"};
   link={booking_id:BK,driver_id:DR,expires_at:new Date(Date.now()+3600000).toISOString()};
   driverSession={driverId:DR}; customerSession={clientId:CL}; dispatchSession={email:"office@example.test"};
   calls=[];rows=[];verified=true;deliveries=[];challenge=null;
@@ -58,7 +58,7 @@ function db(){
 }
 const api = loadLocal("src/app/api/ride-chat/route.ts",["POST","GET"],{
   ...helper,...verifyHelper,COOKIE:"jl_session",DRIVER_COOKIE:"jl_driver",DISPATCH_COOKIE:"jl_dispatch",
-  deliverVerification:async(role,destination,code)=>{deliveries.push({role,destination,code});return true;},
+  deliverVerification:async(role,destination,code,method)=>{deliveries.push({role,destination,code,method});return true;},
   readSession:()=>customerSession,readDriverSession:()=>driverSession,readDispatchSession:()=>dispatchSession,supabaseAdmin:db,
   NextResponse:{json:(data,opts)=>{const r={data,status:opts.status,headers:opts.headers};r.cookies={set:(name,value,options)=>{r.cookie={name,value,options};}};return r;}},process:processMock,console,Date,Set,Number
 });
@@ -190,4 +190,23 @@ test("customer reservations and dispatch board mark only the pilot assigned ride
   const dispatch=loadLocal("src/app/api/dispatch/board/route.ts",["GET"],globals);
   assert.equal((await account.GET()).upcoming.map(x=>x.chatEnabled).join(","),"true,false,false");
   assert.equal((await dispatch.GET()).jobs.map(x=>x.chatEnabled).join(","),"true,false,false");
+});
+
+test("registered email fallback preserves role ownership and a shared request limit",async()=>{
+  reset();verified=false;
+  const req={op:"send_code",role:"driver",booking:BK,delivery:"email",email:"attacker@example.test"};
+  const result=await call(req);
+  assert.equal(result.status,200);assert.equal(result.data.delivery,"email");
+  assert.equal(deliveries[0].destination,driver.email);assert.equal(deliveries[0].method,"email");
+  assert.equal((await call({...req,delivery:"sms"})).status,429);
+  assert.equal(deliveries.length,1);
+  assert.equal((await call({op:"verify_code",role:"driver",booking:BK,code:deliveries[0].code})).status,200);
+});
+test("customer email uses registered contact and dispatch cannot select SMS",async()=>{
+  reset();verified=false;
+  const passenger=await call({op:"send_code",role:"customer",booking:BK,delivery:"email",email:"attacker@example.test"});
+  assert.equal(passenger.status,200);assert.equal(deliveries[0].destination,booking.clients.email);
+  reset();verified=false;
+  const office=await call({op:"send_code",role:"dispatcher",booking:BK,channel:"dispatch",delivery:"sms",phone:"5550000000"});
+  assert.equal(office.status,200);assert.equal(office.data.delivery,"email");assert.equal(deliveries[0].destination,dispatchSession.email);
 });
