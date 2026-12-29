@@ -1,7 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type ChatRole = "driver" | "customer" | "dispatcher";
+export type ChatRole = "driver" | "customer" | "dispatcher" | "guest";
 
 function digest(value: string): string {
   const secret = process.env.RIDE_CHAT_VERIFICATION_SECRET || "";

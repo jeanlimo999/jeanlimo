@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
   <title>Ride Messages | Jean Limo</title>
   <link rel="stylesheet" href="/ride-chat.css?v=3">
-  <script src="/ride-chat.js?v=3" defer></script>
+  <script src="/ride-chat.js?v=4" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -20,9 +20,9 @@
       <span class="status" id="status">Connecting</span>
     </header>
     <aside class="privacy"><span aria-hidden="true">◈</span> Only the authorized participants can access this conversation. Do not share your private chat link.</aside>
-    <section class="verify" id="verify" hidden aria-label="Account verification">
-      <h2>Verify your account</h2>
-      <p id="verify-copy">For your privacy, we'll send a six-digit code to the contact already on your account.</p>
+    <section class="verify" id="verify" hidden aria-label="Guest verification">
+      <h2>Verify your invitation</h2>
+      <p id="verify-copy">For your privacy, we'll send a six-digit code to the contact already on your reservation.</p>
       <div class="verify-options"><button type="button" id="request-code" class="send">Text me a code</button><button type="button" id="request-email" class="email-code">Email me a code</button></div>
       <form id="verify-form">
         <label for="code">Verification code</label>

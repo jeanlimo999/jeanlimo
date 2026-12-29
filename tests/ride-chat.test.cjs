@@ -67,6 +67,7 @@ const call=(body,origin="https://jeanlimo.com")=>api.POST({
   cookies:{get:name=>{
     const roles={jl_session:["customer",customerSession?.clientId],jl_driver:["driver",driverSession?.driverId],jl_dispatch:["dispatcher",dispatchSession?.email]};
     if(roles[name]) return {value:"signed-"+roles[name][0]};
+    if(verified&&name==="jl_chat_verified_guest") return {value:verifyHelper.makeVerificationToken(verifyHelper.verificationIdentity("guest",CL,token))};
     if(verified&&name.startsWith("jl_chat_verified_")){
       const role=name.replace("jl_chat_verified_","");
       const entry=Object.values(roles).find(x=>x[0]===role);
@@ -131,35 +132,52 @@ test("pilot excludes all unrelated bookings and does not send links unless enabl
   processMock.env.RIDE_CHAT_GUEST_SMS_ENABLED="false";
   assert.equal(await helper.issueGuestChatLink(db(),BK,DR),null);
 });
-test("unverified authenticated roles cannot read or send; requests never use supplied contacts",async()=>{
+test("signed-in participants read and send without a second verification cookie",async()=>{
   reset();verified=false;
-  assert.equal((await call({op:"list",role:"driver",booking:BK})).status,428);
-  assert.equal((await call({op:"send",role:"driver",booking:BK,text:"not authorized",nonce:other})).status,428);
-  assert.equal((await call({op:"send_code",role:"driver",booking:BK,phone:"5559999999"})).status,200);
-  assert.equal(deliveries[0].destination,driver.phone);
+  for (const [role,channel] of [["driver","guest"],["customer","guest"],["dispatcher","dispatch"],["driver","dispatch"]]) {
+    const body={role,channel,booking:BK};
+    assert.equal((await call({...body,op:"list"})).status,200);
+    assert.equal((await call({...body,op:"send",text:"hello",kind:"text",nonce:other})).status,200);
+    const stale=await call({...body,op:"send_code",phone:"5559999999"});
+    assert.equal(stale.status,200);assert.equal(stale.data.verified,true);
+  }
+  assert.equal(deliveries.length,0);assert.equal(challenge,null);
+});
+test("no second code never bypasses the signed session or ownership",async()=>{
+  reset();verified=false;
+  customerSession=null;assert.equal((await call({op:"list",role:"customer",booking:BK})).status,401);
+  driverSession=null;assert.equal((await call({op:"send",role:"driver",booking:BK,nonce:other,text:"hello",kind:"text"})).status,401);
+  dispatchSession=null;assert.equal((await call({op:"list",role:"dispatcher",channel:"dispatch",booking:BK})).status,401);
+  reset();verified=false;customerSession.clientId=other;
+  assert.equal((await call({op:"send_code",role:"customer",booking:BK})).status,403);
+  driverSession.driverId=other;
+  assert.equal((await call({op:"list",role:"driver",booking:BK})).status,403);
+  assert.equal(deliveries.length,0);
+});
+test("guest invitation alone does not reveal messages; verification uses registered contacts",async()=>{
+  reset();verified=false;
+  assert.equal((await call({op:"list",role:"guest",token})).status,428);
+  assert.equal((await call({op:"send",role:"guest",token,nonce:other,kind:"text",text:"hello"})).status,428);
+  assert.equal((await call({op:"send_code",role:"guest",token,phone:"5559999999"})).status,200);
+  assert.equal(deliveries[0].destination,booking.clients.phone);
+  assert.equal(deliveries[0].role,"guest");
   assert.match(deliveries[0].code,/^[0-9]{6}$/);
-  assert.equal((await call({op:"send_code",role:"driver",booking:BK})).status,429);
-  assert.equal(deliveries.length,1);
-  const wrong=deliveries[0].code==="000000"?"000001":"000000";
-  assert.equal((await call({op:"verify_code",role:"driver",booking:BK,code:wrong})).status,400);
-  const result=await call({op:"verify_code",role:"driver",booking:BK,code:deliveries[0].code});
+  assert.equal((await call({op:"send_code",role:"guest",token,delivery:"email"})).status,429);
+  const code=deliveries[0].code;
+  assert.equal((await call({op:"verify_code",role:"guest",token,code:code==="000000"?"000001":"000000"})).status,400);
+  const result=await call({op:"verify_code",role:"guest",token,code});
   assert.equal(result.status,200);
   assert.equal(result.cookie.options.httpOnly,true);
   assert.equal(result.cookie.options.sameSite,"strict");
-  const identity=verifyHelper.verificationIdentity("driver",DR,"signed-driver");
+  assert.equal(result.cookie.name,"jl_chat_verified_guest");
+  const identity=verifyHelper.verificationIdentity("guest",CL,token);
   assert.equal(verifyHelper.validVerificationToken(identity,result.cookie.value),true);
-  assert.equal(verifyHelper.validVerificationToken(verifyHelper.verificationIdentity("driver",DR,"other-session"),result.cookie.value),false);
-  assert.equal(verifyHelper.validVerificationToken(verifyHelper.verificationIdentity("customer",DR,"signed-driver"),result.cookie.value),false);
-  assert.equal((await call({op:"verify_code",role:"driver",booking:BK,code:deliveries[0].code})).status,400);
-});
-test("guests use bearer invitation, and dispatcher verification goes to registered email",async()=>{
-  reset();verified=false;
+  assert.equal(verifyHelper.validVerificationToken(verifyHelper.verificationIdentity("guest",CL,"different-link"),result.cookie.value),false);
+  assert.equal(verifyHelper.validVerificationToken(verifyHelper.verificationIdentity("guest",other,token),result.cookie.value),false);
+  assert.equal((await call({op:"verify_code",role:"guest",token,code})).status,400);
+  verified=true;
   assert.equal((await call({op:"list",role:"guest",token})).status,200);
-  assert.equal((await call({op:"send_code",role:"guest",token})).status,403);
-  assert.equal((await call({op:"send_code",role:"dispatcher",channel:"dispatch",booking:BK,email:"other@example.test"})).status,200);
-  assert.equal(deliveries[0].destination,"office@example.test");
 });
-
 test("driver job response scopes chat buttons to assigned pilot booking",()=>{
   reset();processMock.env.RIDE_CHAT_LAUNCH_MODE="pilot";processMock.env.RIDE_CHAT_PILOT_BOOKING_ID=BK;
   const jobsApi=loadLocal("src/app/api/driver/jobs/route.ts",["toJob"],{...helper});
@@ -192,21 +210,26 @@ test("customer reservations and dispatch board mark only the pilot assigned ride
   assert.equal((await dispatch.GET()).jobs.map(x=>x.chatEnabled).join(","),"true,false,false");
 });
 
-test("registered email fallback preserves role ownership and a shared request limit",async()=>{
+test("guest email fallback goes to the registered contact, never a supplied address",async()=>{
   reset();verified=false;
-  const req={op:"send_code",role:"driver",booking:BK,delivery:"email",email:"attacker@example.test"};
+  const req={op:"send_code",role:"guest",token,delivery:"email",email:"attacker@example.test"};
   const result=await call(req);
   assert.equal(result.status,200);assert.equal(result.data.delivery,"email");
-  assert.equal(deliveries[0].destination,driver.email);assert.equal(deliveries[0].method,"email");
+  assert.equal(deliveries[0].destination,booking.clients.email);assert.equal(deliveries[0].method,"email");
   assert.equal((await call({...req,delivery:"sms"})).status,429);
   assert.equal(deliveries.length,1);
-  assert.equal((await call({op:"verify_code",role:"driver",booking:BK,code:deliveries[0].code})).status,200);
+  assert.equal((await call({op:"verify_code",role:"guest",token,code:deliveries[0].code})).status,200);
 });
-test("customer email uses registered contact and dispatch cannot select SMS",async()=>{
+test("production signed-in access fails closed without a strong signing secret",async()=>{
   reset();verified=false;
-  const passenger=await call({op:"send_code",role:"customer",booking:BK,delivery:"email",email:"attacker@example.test"});
-  assert.equal(passenger.status,200);assert.equal(deliveries[0].destination,booking.clients.email);
-  reset();verified=false;
-  const office=await call({op:"send_code",role:"dispatcher",booking:BK,channel:"dispatch",delivery:"sms",phone:"5550000000"});
-  assert.equal(office.status,200);assert.equal(office.data.delivery,"email");assert.equal(deliveries[0].destination,dispatchSession.email);
+  const old=processMock.env.SESSION_SECRET;
+  processMock.env.NODE_ENV="production";
+  try {
+    assert.equal((await call({op:"list",role:"customer",booking:BK})).status,503);
+    processMock.env.SESSION_SECRET="x".repeat(32);
+    assert.equal((await call({op:"list",role:"customer",booking:BK})).status,200);
+  } finally {
+    delete processMock.env.NODE_ENV;
+    processMock.env.SESSION_SECRET=old;
+  }
 });

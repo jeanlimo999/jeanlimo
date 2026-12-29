@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readSession, readDriverSession, readDispatchSession, COOKIE, DRIVER_COOKIE, DISPATCH_COOKIE } from "@/lib/session";
+import { readSession, readDriverSession, readDispatchSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { guestTokenPattern, hashChatToken, isChatClosed, rideChatEnabled, rideChatBookingAllowed, uuidPattern } from "@/lib/ride-chat";
 
 import { verificationCookie, verificationIdentity, validVerificationToken, makeVerificationToken, issueVerification, consumeVerification } from "@/lib/ride-chat-verification";
-import type { ChatRole } from "@/lib/ride-chat-verification";
 import { deliverVerification } from "@/lib/ride-chat-delivery";
 
 export const runtime = "nodejs";
@@ -51,7 +50,11 @@ export async function POST(req: NextRequest) {
   let sender: Sender;
   let viewerId = "";
   let guestDriverId = "";
-  let dispatcherEmail = "";
+
+  if (role !== "guest" && process.env.NODE_ENV === "production" &&
+      (process.env.SESSION_SECRET || process.env.STRIPE_SECRET_KEY || "").length < 32) {
+    return fail("Messaging is temporarily unavailable.", 503);
+  }
 
   if (role === "guest") {
     const token = clean(body.token);
@@ -81,7 +84,6 @@ export async function POST(req: NextRequest) {
     if (!session) return fail("Open Dispatch and sign in first.", 401);
     if (channel !== "dispatch") return deny();
     const email = session.email.trim().toLowerCase();
-    dispatcherEmail = email;
     const { data: account, error } = await db.from("dispatch_users")
       .select("name,active").eq("email", email).maybeSingle();
     if (error) return fail("Messaging is temporarily unavailable.", 503);
@@ -114,29 +116,22 @@ export async function POST(req: NextRequest) {
 
   const rawClient = booking.clients;
   const client = Array.isArray(rawClient) ? rawClient[0] : rawClient;
-  // Existing login authorizes trip ownership, but is not sufficient for private chat.
-  // Step-up verification is bound to the original signed session, never to an entered phone.
-  if (role !== "guest") {
-    const verifiedRole = role as ChatRole;
-    const sessionName = role === "driver" ? DRIVER_COOKIE : role === "customer" ? COOKIE : DISPATCH_COOKIE;
-    const loginToken = req.cookies.get(sessionName)?.value;
-    if (!loginToken) return fail("Sign in again to use ride messaging.", 401);
-    const subject = role === "dispatcher" ? dispatcherEmail : viewerId;
-    const id = verificationIdentity(verifiedRole, subject, loginToken);
-    const cookie = verificationCookie(verifiedRole);
+  // Signed-in participants have already passed session and booking authorization.
+  // Only a guest invitation requires a separate code, bound to the invitation
+  // credential and registered customer. Request limits are shared per customer.
+  if (role === "guest") {
+    const id = verificationIdentity("guest", String(booking.client_id), clean(body.token));
+    const cookie = verificationCookie("guest");
     const isVerified = validVerificationToken(id, req.cookies.get(cookie)?.value || "");
     if (op === "send_code") {
       if (isVerified) return reply({verified:true});
-      const method = role === "dispatcher" || body.delivery === "email" ? "email" : "sms";
-      const destination = role === "dispatcher" ? dispatcherEmail : String(
-        method === "email" ? (role === "driver" ? driver.email || "" : client?.email || "") :
-        (role === "driver" ? driver.phone || "" : client?.phone || "")
-      ).trim();
-      if (!destination || (method === "email" && !destination.includes("@"))) return fail("That delivery method is unavailable for your account. Choose the other method or contact Jean Limo.", 409);
+      const method = body.delivery === "email" ? "email" : "sms";
+      const destination = String(method === "email" ? client?.email || "" : client?.phone || "").trim();
+      if (!destination || (method === "email" && !destination.includes("@"))) return fail("That delivery method is unavailable for this reservation. Choose the other method or contact Jean Limo.", 409);
       try {
         const code = await issueVerification(db,id);
         if (!code) return fail("Please wait at least 60 seconds between requests. Up to five codes per hour, whether by text or email.",429);
-        if (!await deliverVerification(verifiedRole,destination,code,method))
+        if (!await deliverVerification("guest",destination,code,method))
           return fail("We could not deliver the code. Please wait a minute or contact Jean Limo.",503);
         return reply({sent:true,delivery:method});
       } catch { return fail("Verification is temporarily unavailable.",503); }
@@ -150,8 +145,11 @@ export async function POST(req: NextRequest) {
         return response;
       } catch { return fail("Verification is temporarily unavailable.",503); }
     }
-    if (!isVerified) return fail("Verify your account before opening private messages.",428);
-  } else if (op !== "list" && op !== "send") return deny();
+    if (!isVerified) return fail("Verify your invitation before opening private messages.",428);
+  } else if (op === "send_code" || op === "verify_code") {
+    // A cached older chat page can leave its verification screen without SMS.
+    return reply({verified:true});
+  }
 
   const otherName = sender === "driver" ?
     (channel === "dispatch" ? "Dispatch" : client?.full_name || "Guest") : driver.name || "Chauffeur";
