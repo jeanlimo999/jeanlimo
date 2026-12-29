@@ -376,6 +376,9 @@ export default function DispatchPage() {
           {j.tripStatus === "auction" ? "Auction" : d ? `Driver ${d.name}${statusLabel(j.tripStatus) ? ` · ${statusLabel(j.tripStatus)}` : ""}` : completed ? "" : "Unassigned"}
           {j.driverPayCents ? ` · ${money(j.driverPayCents)}` : ""}
         </div>
+        {process.env.NEXT_PUBLIC_RIDE_CHAT_ENABLED === "true" && j.assignedDriverId && j.bookingId && (
+          <a className="mt-3 block w-full rounded-xl border border-[#C4A574]/50 py-2 text-center text-sm text-[#E8D3B0]" href={`/ride-chat.html#role=dispatcher&channel=dispatch&booking=${encodeURIComponent(j.bookingId)}`}>Chat with Chauffeur</a>
+        )}
         {!completed && j.tripStatus !== "auction" && (
           <button onClick={() => auction(j)} className="mt-3 w-full rounded-xl border border-[#C4A574]/50 py-2 text-sm text-[#E8D3B0]">Send to auction</button>
         )}

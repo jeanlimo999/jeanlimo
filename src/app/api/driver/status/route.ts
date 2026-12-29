@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readDriverSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { sendSms } from "@/lib/sms";
+import { issueGuestChatLink } from "@/lib/ride-chat";
 
 const ALLOWED = new Set(["on_the_way", "on_location", "onboard", "dropped_off"]);
 const OWNER_PHONE = "12819170085";
@@ -63,7 +64,11 @@ export async function POST(req: NextRequest) {
 
   // Customer texts for on the way / at location
   if ((status === "on_the_way" || status === "on_location") && customerPhone) {
-    const text = CUSTOMER_MESSAGES[status]?.(driverName) || `Status update from your Jean Limo driver ${driverName}.`;
+    let text = CUSTOMER_MESSAGES[status]?.(driverName) || `Status update from your Jean Limo driver ${driverName}.`;
+    try {
+      const link = await issueGuestChatLink(db, bookingId, session.driverId);
+      if (link) text += ` Private ride chat: ${link}`;
+    } catch { console.error("Ride chat link unavailable; sending original status SMS"); }
     const result = await sendSms(customerPhone, text);
     smsResults.customer = result ? "sent" : "failed";
     if (!result) console.error("Customer SMS failed for", status, customerPhone);

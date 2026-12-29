@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0c">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
+  <title>Ride Messages | Jean Limo</title>
+  <link rel="stylesheet" href="/ride-chat.css">
+  <script src="/ride-chat.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <a class="back" id="back" href="/app" aria-label="Back">←</a>
+      <div class="avatar" id="avatar" aria-hidden="true">JL</div>
+      <div class="identity"><p class="brand">JEAN LIMO</p><h1 id="person">Ride messages</h1><p id="trip" class="muted">Private conversation</p></div>
+      <span class="status" id="status">Connecting</span>
+    </header>
+    <aside class="privacy"><span aria-hidden="true">◈</span> Only the authorized participants can access this conversation. Do not share your private chat link.</aside>
+    <section class="timeline" id="timeline" aria-label="Conversation" role="log" aria-live="polite"></section>
+    <p class="notice" id="notice" role="status">Connecting to your reservation…</p>
+    <form id="composer" class="composer">
+      <div class="compose-row">
+        <button id="location" type="button" class="location" disabled aria-label="Share current location" title="Share current location">⌖</button>
+        <label class="sr" for="message">Message</label>
+        <textarea id="message" maxlength="2000" placeholder="Write a message…" rows="1" disabled></textarea>
+        <button class="send" id="send" type="submit" disabled>Send</button>
+      </div>
+      <p class="help">Need assistance? <a href="tel:+12819170085">Contact Jean Limo</a></p>
+    </form>
+  </main>
+</body>
+</html>
