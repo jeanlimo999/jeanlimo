@@ -298,6 +298,10 @@ export default function AccountPage() {
             )}
           </div>
         )}
+        <nav aria-label="Privacy and account options" className="mt-8 flex flex-wrap justify-center gap-4 px-5 text-sm text-[#d8b56b]">
+          <a href="/privacy" className="underline">Privacy Policy</a>
+          <a href="/delete-account" className="underline">Delete account and data</a>
+        </nav>
       </div>
     </div>
   );

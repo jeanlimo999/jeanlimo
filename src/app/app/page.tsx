@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import AddressInput from "@/components/AddressInput";
 import RideCard from "./RideCard";
+import DemoReservations from "./DemoReservations";
 
-type Screen = "home" | "book" | "trips" | "account";
+type Screen = "home" | "book" | "trips" | "account" | "demo";
 type Kind = "transfer" | "hourly";
 
 const vehicles = [
@@ -146,7 +147,7 @@ export default function ClientApp() {
   const initials = (me?.full_name || guestName || "Jean Limo").split(" ").filter(Boolean).slice(0, 2).map((x: string) => x[0]?.toUpperCase()).join("") || "JL";
 
   return (
-    <main className="min-h-screen bg-black text-white" data-jl-role={me ? "customer" : undefined}>
+    <main className="min-h-screen bg-black text-white" data-jl-role={me && screen !== "demo" ? "customer" : undefined}>
       <div className="mx-auto min-h-screen max-w-md overflow-hidden bg-[#080808] pb-8 shadow-2xl">
         {screen === "home" && (
           <>
@@ -179,6 +180,7 @@ export default function ClientApp() {
               ))}
             </section>
             <div className="px-4 pt-5 text-center text-[8px] uppercase tracking-[0.35em] text-[#8d7546]">Houston · Airports · Corporate · Special Events</div>
+            <div className="flex justify-center gap-4 px-4 pt-4 text-xs text-zinc-400"><a className="underline" href="/privacy">Privacy Policy</a><a className="underline" href="/delete-account">Delete account</a></div>
           </>
         )}
 
@@ -227,11 +229,13 @@ export default function ClientApp() {
         {screen === "trips" && (
           <div className="px-4 pb-6 pt-5">
             <TopBar title="My Reservations" onBack={() => setScreen("home")} />
-            {!me && <div className="mt-8 rounded-3xl border border-white/5 bg-[#121212] p-5"><div className="text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-[#d8b56b]/30 bg-[#1d170d] text-2xl text-[#d8b56b]">♛</div><h2 className="mt-4 text-xl font-semibold">Access your trips</h2><p className="mt-2 text-sm text-zinc-400">Sign in with the same email and last 4 digits of the phone used at checkout.</p></div><input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Booking email" className="mt-6 w-full rounded-2xl border border-white/10 bg-[#171717] px-4 py-4 outline-none" /><input value={phone4} onChange={(e) => setPhone4(e.target.value)} placeholder="Last 4 of phone" inputMode="numeric" className="mt-3 w-full rounded-2xl border border-white/10 bg-[#171717] px-4 py-4 outline-none" /><button onClick={login} className="mt-4 w-full rounded-2xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-4 font-semibold text-black">{loading ? "Signing in…" : "Sign in"}</button>{err && <p className="mt-3 text-sm text-red-400">{err}</p>}</div>}
+            {!me && <div className="mt-8 rounded-3xl border border-white/5 bg-[#121212] p-5"><div className="text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-[#d8b56b]/30 bg-[#1d170d] text-2xl text-[#d8b56b]">♛</div><h2 className="mt-4 text-xl font-semibold">Access your trips</h2><p className="mt-2 text-sm text-zinc-400">Sign in with the same email and last 4 digits of the phone used at checkout.</p></div><input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Booking email" className="mt-6 w-full rounded-2xl border border-white/10 bg-[#171717] px-4 py-4 outline-none" /><input value={phone4} onChange={(e) => setPhone4(e.target.value)} placeholder="Last 4 of phone" inputMode="numeric" className="mt-3 w-full rounded-2xl border border-white/10 bg-[#171717] px-4 py-4 outline-none" /><button onClick={login} className="mt-4 w-full rounded-2xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-4 font-semibold text-black">{loading ? "Signing in…" : "Sign in"}</button>{err && <p className="mt-3 text-sm text-red-400">{err}</p>}<button type="button" onClick={() => { setErr(""); setScreen("demo"); }} className="mt-4 w-full rounded-2xl border border-white/15 py-3 text-sm text-zinc-300">Try demo reservations</button><p className="mt-2 text-center text-xs text-zinc-500">Sample trips only. No payment or real reservation required.</p></div>}
             {me && !edit && <><div className="mt-4 flex items-center justify-between text-sm text-zinc-400"><span>{me.full_name || me.email}</span><button onClick={async () => { await fetch("/api/account/logout", { method: "POST" }); setMe(null); }} className="text-[#d8b56b]">Sign out</button></div><div className="jl-notification-controls" data-jl-notification-controls hidden><button type="button" data-jl-enable>Enable notifications</button><button type="button" data-jl-sound-button aria-pressed="false">Enable sound</button><span data-jl-notification-status role="status"></span></div><div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-white/5 bg-[#141414] p-1"><button onClick={() => setTab("upcoming")} className={`rounded-xl py-3 text-sm ${tab === "upcoming" ? "bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] font-medium text-black" : "text-zinc-300"}`}>Upcoming ({upcoming.length})</button><button onClick={() => setTab("past")} className={`rounded-xl py-3 text-sm ${tab === "past" ? "bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] font-medium text-black" : "text-zinc-300"}`}>Past Rides ({history.length})</button></div>{msg && <p className="mt-3 rounded-xl border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-300">{msg}</p>}<div className="mt-4 space-y-4">{(tab === "upcoming" ? upcoming : history).map((b: any) => <RideCard key={b.id || b.confirmation} b={b} past={tab === "past"} onChange={() => setEdit({ ...b })} onCancel={() => setEdit({ ...b, _cancel: true })} onAgain={() => { setPickup(b.pickup || ""); setDropoff(b.dropoff || ""); setVehicle(b.vehicle || "sedan"); setFlight(b.flight_number || ""); setScreen("book"); }} />)}</div></>}
             {me && edit && <div className="mt-4"><button onClick={() => setEdit(null)} className="mb-3 text-sm text-[#d8b56b]">← Back</button>{edit._cancel ? <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4"><p className="text-sm text-zinc-300">Request cancellation for this reservation?</p><button onClick={() => requestChange("cancel")} className="mt-4 w-full rounded-2xl border border-red-500/40 py-4 text-red-300">{loading ? "Sending…" : "Request cancel"}</button></div> : <><Field label="Date" value={edit.ride_date || ""} onChange={(v) => setEdit({ ...edit, ride_date: v })} type="date" /><Field label="Time" value={edit.ride_time || ""} onChange={(v) => setEdit({ ...edit, ride_time: v })} type="time" /><button onClick={() => requestChange("change")} className="mt-4 w-full rounded-2xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-4 font-semibold text-black">{loading ? "Sending…" : "Save change request"}</button></>}</div>}
           </div>
         )}
+
+        {screen === "demo" && <DemoReservations onExit={() => setScreen("trips")} />}
 
         {screen === "account" && (
           <div className="px-4 pb-6 pt-5">
@@ -241,7 +245,7 @@ export default function ClientApp() {
             <section className="mt-4 overflow-hidden rounded-2xl border border-white/5 bg-[#141414]"><AccountRow icon="♙" title="Passenger Information" subtitle="Manage traveler and saved details" /><AccountRow icon="▣" title="Payment Methods" subtitle="Secure checkout through Stripe" /><AccountRow icon="♢" title="Notification Preferences" subtitle="Ride updates and alerts" /></section>
             <h2 className="mt-6 px-1 text-lg font-semibold">Support & Contact</h2>
             <section className="mt-3 overflow-hidden rounded-2xl border border-white/5 bg-[#141414]"><a href="tel:+12819170085"><AccountRow icon="☎" title="Call Us" subtitle="281-917-0085" /></a><a href="sms:+12819170085"><AccountRow icon="◌" title="Text Us" subtitle="281-917-0085" /></a><a href="mailto:info@jeanlimo.com"><AccountRow icon="✉" title="Email Us" subtitle="info@jeanlimo.com" /></a><AccountRow icon="⌖" title="Our Service Area" subtitle="Houston, TX" /></section>
-            <section className="mt-4 overflow-hidden rounded-2xl border border-white/5 bg-[#141414]"><AccountRow icon="?" title="Help & FAQs" /><AccountRow icon="▤" title="Terms & Privacy" />{me && <button onClick={async () => { await fetch("/api/account/logout", { method: "POST" }); setMe(null); setScreen("home"); }} className="w-full"><AccountRow icon="↪" title="Log Out" /></button>}</section>
+            <section className="mt-4 overflow-hidden rounded-2xl border border-white/5 bg-[#141414]"><AccountRow icon="?" title="Help & FAQs" /><a href="/terms"><AccountRow icon="▤" title="Terms & Conditions" /></a><a href="/privacy"><AccountRow icon="▤" title="Privacy Policy" /></a><a href="/delete-account"><AccountRow icon="↪" title="Delete account and data" subtitle="Request account deletion" /></a>{me && <button onClick={async () => { await fetch("/api/account/logout", { method: "POST" }); setMe(null); setScreen("home"); }} className="w-full"><AccountRow icon="↪" title="Log Out" /></button>}</section>
           </div>
         )}
       </div>

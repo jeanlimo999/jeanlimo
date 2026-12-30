@@ -317,7 +317,8 @@ export default function Home() {
               ))}
             </div>
           </div>
-          <div className="text-xs text-zinc-600 mt-8 text-center md:text-right">© 2026 Jean Limo LLC. All rights reserved.</div>
+          <nav aria-label="Privacy and legal" className="mt-8 flex flex-wrap justify-center gap-4 text-xs text-zinc-400 md:justify-end"><Link href="/privacy" className="hover:text-yellow-500">Privacy Policy</Link><Link href="/terms" className="hover:text-yellow-500">Terms</Link><Link href="/delete-account" className="hover:text-yellow-500">Delete account and data</Link></nav>
+          <div className="text-xs text-zinc-600 mt-4 text-center md:text-right">© 2026 Jean Limo LLC. All rights reserved.</div>
         </div>
       </footer>
     </div>

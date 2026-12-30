@@ -46,12 +46,16 @@ export default function RideCard({
   onChange,
   onCancel,
   onAgain,
+  demo = false,
+  onDemoChat,
 }: {
   b: any;
   past?: boolean;
   onChange?: () => void;
   onCancel?: () => void;
   onAgain?: () => void;
+  demo?: boolean;
+  onDemoChat?: () => void;
 }) {
   const dateLabel = prettyDate(b.ride_date);
   const status = String(b.trip_status || b.status || "confirmed").replaceAll("_", " ");
@@ -110,7 +114,7 @@ export default function RideCard({
         </div>
       </div>
 
-      <LiveMap confirmation={b.confirmation} tripStatus={b.trip_status} />
+      {demo ? <p className="mt-4 rounded-xl border border-white/10 bg-[#0d0d0d] p-3 text-xs text-zinc-400">Sample chauffeur status. Live GPS is not connected in demo mode.</p> : <LiveMap confirmation={b.confirmation} tripStatus={b.trip_status} />}
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[#0d0d0d] p-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -130,13 +134,17 @@ export default function RideCard({
         <button onClick={onChange} className="rounded-xl border border-[#d8b56b]/40 py-3 text-sm">
           Request Change
         </button>
-        <a
-          data-jl-room={chatEnabled ? `${b.id}:guest` : undefined}
-          href={chatEnabled ? `/ride-chat.html#role=customer&booking=${encodeURIComponent(b.id)}` : sms(b.driverPhone)}
-          className="rounded-xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-3 text-center text-sm font-semibold text-black"
-        >
-          {chatEnabled ? "Chat with Chauffeur" : b.driverPhone ? "Message Driver" : "Message Dispatch"}
-        </a>
+        {demo ? (
+          <button type="button" onClick={onDemoChat} className="rounded-xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-3 text-center text-sm font-semibold text-black">Chat with Chauffeur</button>
+        ) : (
+          <a
+            data-jl-room={chatEnabled ? `${b.id}:guest` : undefined}
+            href={chatEnabled ? `/ride-chat.html#role=customer&booking=${encodeURIComponent(b.id)}` : sms(b.driverPhone)}
+            className="rounded-xl bg-gradient-to-r from-[#e3c17a] to-[#bc8d3d] py-3 text-center text-sm font-semibold text-black"
+          >
+            {chatEnabled ? "Chat with Chauffeur" : b.driverPhone ? "Message Driver" : "Message Dispatch"}
+          </a>
+        )}
       </div>
 
       <div className="mt-4 space-y-2 text-sm text-zinc-300">
