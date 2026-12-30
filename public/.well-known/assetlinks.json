@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jeanlimo.app",
+      "sha256_cert_fingerprints": [
+        "9E:E6:0A:23:59:31:9F:8E:2D:35:26:3A:8F:94:69:38:C5:E2:90:33:D3:5A:E9:9E:81:0F:B7:93:BB:07:59:89"
+      ]
+    }
+  }
+]
