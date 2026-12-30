@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export default function LiveMap({ confirmation, tripStatus }: { confirmation?: string; tripStatus?: string }) {
+export default function LiveMap({ confirmation, tripStatus, demo = false }: { confirmation?: string; tripStatus?: string; demo?: boolean }) {
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [pickup, setPickup] = useState<string | null>(null);
@@ -11,7 +11,7 @@ export default function LiveMap({ confirmation, tripStatus }: { confirmation?: s
   const [status, setStatus] = useState(tripStatus || "");
 
   useEffect(() => {
-    if (!confirmation) return;
+    if (!confirmation || demo) return;
     let stop = false;
     async function tick() {
       try {
@@ -37,13 +37,15 @@ export default function LiveMap({ confirmation, tripStatus }: { confirmation?: s
       stop = true;
       clearInterval(id);
     };
-  }, [confirmation]);
+  }, [confirmation, demo]);
 
-  if (!live) return null;
+  if (!live && !demo) return null;
 
   // Prefer fresh driver GPS. Otherwise show the actual pickup address so the customer is not pinned in the wrong place.
   let src = "";
-  if (fresh && lat != null && lng != null) {
+  if (demo) {
+    src = "https://maps.google.com/maps?q=29.9844,-95.3414&z=14&output=embed";
+  } else if (fresh && lat != null && lng != null) {
     src = `https://maps.google.com/maps?q=${lat},${lng}&z=14&output=embed`;
   } else if (pickup) {
     src = `https://maps.google.com/maps?q=${encodeURIComponent(pickup)}&z=14&output=embed`;
@@ -52,15 +54,16 @@ export default function LiveMap({ confirmation, tripStatus }: { confirmation?: s
   return (
     <div className="mt-4 overflow-hidden rounded-2xl border border-[#d8b56b]/30 bg-[#0d0d0d]">
       <div className="flex items-center justify-between px-3 py-2 text-xs">
-        <span className="tracking-widest text-[#7DCFB6]">LIVE TRACKING</span>
-        <span className="text-zinc-400">{String(status).replaceAll("_", " ")}</span>
+        <span className="tracking-widest text-[#7DCFB6]">{demo ? "DEMO TRACKING" : "LIVE TRACKING"}</span>
+        <span className="text-zinc-400">{demo ? "Sample driver on the way" : String(status).replaceAll("_", " ")}</span>
       </div>
       {src ? (
         <iframe title="Chauffeur location" src={src} className="h-52 w-full border-0" loading="lazy" />
       ) : (
         <p className="px-3 pb-3 text-sm text-zinc-400">Waiting for chauffeur GPS… Keep the driver app open on the way.</p>
       )}
-      {!fresh && pickup && (
+      {demo && <p className="px-3 py-2 text-xs text-zinc-400">Illustrative airport location, not a real chauffeur or live GPS.</p>}
+      {!demo && !fresh && pickup && (
         <p className="px-3 py-2 text-[11px] text-zinc-500">Showing pickup until chauffeur GPS is live.</p>
       )}
     </div>

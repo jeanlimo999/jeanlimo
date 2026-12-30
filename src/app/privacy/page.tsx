@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <main className="min-h-screen bg-zinc-950 text-zinc-100 px-4 py-16">
       <div className="max-w-2xl mx-auto">
         <h1 className="font-serif text-3xl text-yellow-500 mb-2">Privacy Policy</h1>
-        <p className="text-sm text-zinc-400 mb-6">Jean Limo LLC · Updated December 29, 2026</p>
+        <p className="text-sm text-zinc-400 mb-6">Jean Limo LLC · Updated December 30, 2026</p>
         <div className="space-y-6 text-sm text-zinc-300 leading-relaxed">
           <p>This policy applies to the Jean Limo app, jeanlimo.com, our customer reservation portal, and related chauffeur and dispatch services. Jean Limo LLC is responsible for the information described here.</p>
 
@@ -32,7 +32,7 @@ export default function PrivacyPage() {
           <p>We share information needed to provide a ride with assigned chauffeurs, authorized dispatch staff and transportation partners when appropriate. We use service providers for hosting (Netlify), database services (Supabase), payment processing (Stripe), route maps and address suggestions (Google Maps), website and app usage analytics (Google Analytics), email and text delivery (including Google email services and Telnyx), and supported browser push services. Providers receive information needed for their functions; their own privacy practices may also apply. We may disclose information when required by law, to protect safety or security, or to resolve disputes.</p>
 
           <h2 className="text-lg text-yellow-400 font-medium">Chat, Notifications and SMS</h2>
-          <p>Ride chat is intended for coordinating a reservation with its authorized participants. Chat messages and delivery information may be stored to support the conversation and resolve service or safety issues. Optional push notifications use browser or device subscription information to deliver ride-related alerts; notification previews are designed not to include private message text or addresses. You can disable notifications and sound in the supported settings or device/browser permissions.</p>
+          <p>Ride chat is intended for coordinating a reservation with its authorized participants. Chat messages and delivery information may be stored to support the conversation and resolve service or safety issues. Messaging-rule acceptance, block choices and reports may be recorded. Authorized dispatch staff may review reported messages and related reservation information to address safety concerns. Optional push notifications use browser or device subscription information to deliver ride-related alerts; notification previews are designed not to include private message text or addresses. You can disable notifications and sound in the supported settings or device/browser permissions.</p>
           <p>Text message consent is collected separately via an unchecked checkbox on the booking form where offered. Consent is not a condition of purchase. Message frequency varies; message and data rates may apply. Reply STOP to opt out or HELP for assistance. We honor opt-out requests promptly. SMS opt-in information and consent are not shared with third parties for their own marketing.</p>
 
           <h2 className="text-lg text-yellow-400 font-medium">Security and Retention</h2>

@@ -8,10 +8,10 @@
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';">
   <title>Ride Messages | Jean Limo</title>
-  <link rel="stylesheet" href="/ride-chat.css?v=3">
+  <link rel="stylesheet" href="/ride-chat.css?v=4">
   <link rel="stylesheet" href="/ride-notifications.css?v=1">
   <script src="/ride-notifications.js?v=1" defer></script>
-  <script src="/ride-chat.js?v=5" defer></script>
+  <script src="/ride-chat.js?v=6" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -33,6 +33,19 @@
         <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="6-digit code">
         <button class="send" type="submit" id="check-code">Verify</button>
       </form>
+    </section>
+    <section id="safety" class="safety" hidden>
+      <div id="chat-consent" hidden>
+        <p>Ride messaging is for coordinating your reservation. Harassment, threats, sexual content, hate, spam and sharing someone else's private information are prohibited. <a href="/chat-rules" target="_blank" rel="noopener">Read the rules</a>.</p>
+        <button id="accept-rules" type="button">I agree to the messaging rules</button>
+      </div>
+      <div class="safety-actions"><button id="report-user" type="button">Report participant</button><button id="block-user" type="button">Block participant</button></div>
+      <form id="report-form" hidden>
+        <label for="report-reason">Why are you reporting this?</label>
+        <select id="report-reason" required><option value="">Choose a reason</option><option value="harassment">Harassment or hate</option><option value="threats">Threats or unsafe conduct</option><option value="sexual">Sexual content</option><option value="spam">Spam or scam</option><option value="privacy">Privacy violation</option><option value="other">Other concerns</option></select>
+        <button type="submit">Send report to dispatch</button><button id="report-cancel" type="button">Cancel</button>
+      </form>
+      <p id="safety-result" role="status"></p>
     </section>
     <section class="timeline" id="timeline" aria-label="Conversation" role="log" aria-live="polite"></section>
     <p class="notice" id="notice" role="status">Connecting to your reservation…</p>

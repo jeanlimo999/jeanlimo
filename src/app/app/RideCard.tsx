@@ -114,7 +114,7 @@ export default function RideCard({
         </div>
       </div>
 
-      {demo ? <p className="mt-4 rounded-xl border border-white/10 bg-[#0d0d0d] p-3 text-xs text-zinc-400">Sample chauffeur status. Live GPS is not connected in demo mode.</p> : <LiveMap confirmation={b.confirmation} tripStatus={b.trip_status} />}
+      <LiveMap confirmation={demo ? undefined : b.confirmation} tripStatus={b.trip_status} demo={demo} />
 
       <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[#0d0d0d] p-3">
         <div className="flex min-w-0 items-center gap-3">

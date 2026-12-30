@@ -27,7 +27,7 @@
     }
     return d;
   }
-  let seenMessages=null;
+  let seenMessages=null, safetyBusy=false, reportMessageId="", latestSafety=null;
   function draw(data) {
     const received=new Set(data.messages.map(m=>m.id));
     if(seenMessages&&data.messages.some(m=>m.sender!==data.viewer&&!seenMessages.has(m.id))) window.JLRideNotifications?.playSound();
@@ -44,8 +44,13 @@
     $("avatar").textContent = data.otherName.trim().slice(0,2).toUpperCase() || "JL";
     $("trip").textContent = "Ride " + data.confirmation;
     $("status").textContent = data.closed ? "Closed" : String(data.tripStatus || "Assigned").replace(/_/g, " ");
-    ready = !data.closed;
-    notice.textContent = data.closed ? "This trip is complete. Your messages are read-only." : "";
+    latestSafety=data;
+    $("safety").hidden=false;
+    $("chat-consent").hidden=!!data.termsAccepted || !!data.closed || !!data.blocked;
+    $("block-user").disabled=!!data.blocked || safetyBusy;
+    $("block-user").textContent=data.blocked ? "Participant blocked" : "Block participant";
+    ready = !data.closed && !data.blocked && !!data.termsAccepted;
+    notice.textContent = data.blocked ? "This participant is blocked. New messages cannot be sent. Contact dispatch if you need ride assistance." : data.closed ? "This trip is complete. Your messages are read-only." : !data.termsAccepted ? "Accept the messaging rules before sending a message." : "";
     setControls();
     const next = JSON.stringify(data.messages);
     if (next === fingerprint) return;
@@ -73,7 +78,7 @@
       stamp.textContent = dt.toLocaleDateString([], {month:"short",day:"numeric"}) + " · " +
         dt.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) +
         (mine ? (m.read_at ? " · Read" : " · Sent") : "");
-      line.append(bubble, stamp); timeline.append(line);
+      line.append(bubble, stamp); if (!mine) { const report=document.createElement("button"); report.className="report-message"; report.type="button"; report.textContent="Report message"; report.addEventListener("click",()=>openReport(m.id)); line.append(report); } timeline.append(line);
     }
     if (nearBottom || !hadChildren || sending) timeline.scrollTop = timeline.scrollHeight;
   }
@@ -141,6 +146,41 @@
     try { await api("verify_code",{code}); await finishVerification(); }
     catch(e) { notice.textContent = e.message; }
     finally { verificationControls(false); }
+  });
+  function openReport(id="") {
+    reportMessageId=id;
+    $("report-form").hidden=false;
+    $("report-reason").value="";
+    $("safety-result").textContent=id ? "Report this message to dispatch." : "Report this participant to dispatch.";
+    $("report-reason").focus();
+  }
+  async function safetyAction(op, extra) {
+    if(safetyBusy || !latestSafety) return false;
+    safetyBusy=true;
+    try { await api(op,extra); return true; }
+    catch(e) { $("safety-result").textContent=e.message; return false; }
+    finally {safetyBusy=false;}
+  }
+  $("accept-rules").addEventListener("click",async()=>{
+    if(await safetyAction("accept_terms")) {
+      $("safety-result").textContent="Messaging rules accepted.";
+      await refresh();
+    }
+  });
+  $("block-user").addEventListener("click",async()=>{
+    if(!confirm("Block this participant? New messages between you will stop. You can still contact dispatch by phone."))return;
+    if(await safetyAction("block")) {
+      ready=false; setControls(); $("safety-result").textContent="Participant blocked. Contact Jean Limo to review the block.";
+      await refresh();
+    }
+  });
+  $("report-user").addEventListener("click",()=>openReport());
+  $("report-cancel").addEventListener("click",()=>{$("report-form").hidden=true;$("safety-result").textContent="";});
+  $("report-form").addEventListener("submit",async e=>{
+    e.preventDefault();
+    if(await safetyAction("report",{reason:$("report-reason").value,messageId:reportMessageId})){
+      $("report-form").hidden=true;$("safety-result").textContent="Report received. Jean Limo dispatch can review it. You can also block the participant.";
+    }
   });
   $("composer").addEventListener("submit", async e => {
     e.preventDefault(); const text=message.value.trim();

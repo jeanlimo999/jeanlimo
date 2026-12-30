@@ -33,6 +33,12 @@ export default function DemoReservations({ onExit }: { onExit: () => void }) {
   const [newTime, setNewTime] = useState("");
   const [notice, setNotice] = useState("");
   const [message, setMessage] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [report, setReport] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [sound, setSound] = useState(false);
+  const [alerts, setAlerts] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     { role: "chauffeur", text: "Hello! This is a sample ride conversation. I will meet you at the pickup location." },
   ]);
@@ -40,7 +46,7 @@ export default function DemoReservations({ onExit }: { onExit: () => void }) {
   function sendMessage(e: React.FormEvent) {
     e.preventDefault();
     const body = message.trim();
-    if (!body) return;
+    if (!body || !accepted || blocked) return;
     setMessages((prev) => [...prev, { role: "guest", text: body }, { role: "chauffeur", text: "Thanks! This is an automated demo reply; no driver was contacted." }]);
     setMessage("");
     setNotice("Sample message received in this demo.");
@@ -71,6 +77,10 @@ export default function DemoReservations({ onExit }: { onExit: () => void }) {
           <h2 className="font-semibold">Sample guest</h2>
           <p className="text-sm text-zinc-300">Fictional profile for app review</p>
           <p className="text-xs text-zinc-400">No personal information or account credentials are stored.</p>
+          <h3 className="font-medium">Notification preferences (preview)</h3>
+          <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={alerts} onChange={e=>setAlerts(e.target.checked)} /> Ride updates</label>
+          <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={sound} onChange={e=>setSound(e.target.checked)} /> Message sound</label>
+          <button type="button" className="w-full rounded-xl border border-[#d8b56b]/40 py-3 text-sm text-[#d8b56b]" disabled={!alerts} onClick={()=>{setNotice("Sample notification: Your chauffeur is on the way.");if(sound){try{const a=new AudioContext();const o=a.createOscillator();const g=a.createGain();o.frequency.value=587;g.gain.value=0.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+0.18);o.onended=()=>{void a.close()};}catch{}}}}>Preview ride notification</button>
           <a href="/privacy" className="block text-sm text-[#d8b56b] underline">Privacy Policy</a>
           <a href="/delete-account" className="block text-sm text-[#d8b56b] underline">Delete account and data</a>
         </section>
@@ -103,17 +113,21 @@ export default function DemoReservations({ onExit }: { onExit: () => void }) {
         <section className="mt-4 rounded-2xl border border-white/10 bg-[#121212] p-4">
           <button type="button" onClick={() => { setPanel("ride"); setNotice(""); }} className="text-sm text-[#d8b56b]">← Back</button>
           <h2 className="mt-3 font-semibold">Chat with Chauffeur (demo)</h2>
-          <p className="mt-1 text-xs text-zinc-400">Simulated messages remain on this screen only.</p>
+          <p className="mt-1 text-xs text-zinc-400">Simulated messages and reports remain on this screen only. Live private messaging is currently limited to a designated pilot ride.</p>
+          {!accepted && !blocked && <div className="mt-3 rounded-xl border border-white/10 p-3"><p className="text-xs text-zinc-300">Messaging is for ride coordination only. Harassment, threats, hateful content, spam and privacy violations are prohibited. <a href="/chat-rules" className="underline text-[#d8b56b]">Read the messaging rules.</a></p><button type="button" onClick={()=>setAccepted(true)} className="mt-2 rounded-lg bg-[#d8b56b] px-3 py-2 text-sm text-black">I agree to the messaging rules</button></div>}
+          <div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>{setReport("participant");setReason("");}} className="rounded-lg border border-white/20 p-2 text-xs">Report participant</button><button type="button" disabled={blocked} onClick={()=>{setBlocked(true);setNotice("Sample chauffeur blocked. New messages are disabled in the demo.");}} className="rounded-lg border border-white/20 p-2 text-xs">{blocked?"Participant blocked":"Block participant"}</button></div>
+          {report && <form className="mt-3 space-y-2 rounded-xl border border-white/10 p-3" onSubmit={e=>{e.preventDefault();setReport(null);setNotice("Sample report received in the demo. No real user or dispatch staff was contacted.");}}><label className="block text-xs">Report reason<select required className={field} value={reason} onChange={e=>setReason(e.target.value)}><option value="">Choose a reason</option>{["Harassment or hate","Threats or unsafe conduct","Sexual content","Spam or scam","Privacy violation","Other concerns"].map(r=><option key={r}>{r}</option>)}</select></label><button type="submit" className="rounded-lg bg-[#d8b56b] px-3 py-2 text-black">Send sample report</button><button type="button" className="ml-2 text-sm text-zinc-300" onClick={()=>setReport(null)}>Cancel</button></form>}
           <div className="my-4 flex flex-col gap-3" aria-live="polite">
-            {messages.map((item, i) => <div key={i} className={"max-w-[90%] rounded-xl px-3 py-2 text-sm " + (item.role === "guest" ? "self-end bg-[#d8b56b] text-black" : "self-start bg-[#292929] text-white")}>{item.text}</div>)}
+            {messages.map((item, i) => <div key={i} className={"max-w-[90%] rounded-xl px-3 py-2 text-sm " + (item.role === "guest" ? "self-end bg-[#d8b56b] text-black" : "self-start bg-[#292929] text-white")}>{item.text}{item.role==="chauffeur" && <button type="button" className="block mt-2 text-xs underline" onClick={()=>{setReport(String(i));setReason("");}}>Report message</button>}</div>)}
           </div>
           <form onSubmit={sendMessage} className="flex gap-2">
-            <input aria-label="Sample chat message" maxLength={300} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Type a sample message" className={field + " min-w-0 flex-1"} />
-            <button type="submit" disabled={!message.trim()} className="mt-1 rounded-xl bg-[#d8b56b] px-4 text-sm font-semibold text-black disabled:opacity-50">Send</button>
+            <input aria-label="Sample chat message" disabled={!accepted||blocked} maxLength={300} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Type a sample message" className={field + " min-w-0 flex-1"} />
+            <button type="submit" disabled={!message.trim()||!accepted||blocked} className="mt-1 rounded-xl bg-[#d8b56b] px-4 text-sm font-semibold text-black disabled:opacity-50">Send</button>
           </form>
+          <button type="button" disabled={!accepted||blocked} onClick={()=>{setMessages(prev=>[...prev,{role:"guest",text:"Sample shared location: IAH terminal"}]);setNotice("Sample location shared locally. No actual GPS data was collected.");}} className="mt-2 text-sm text-[#d8b56b] disabled:opacity-50">Share sample location</button>
         </section>
       )}
-      <button type="button" onClick={() => { setRide(makeSample()); setPanel("ride"); setTab("upcoming"); setMessages([{ role: "chauffeur", text: "Hello! This is a sample ride conversation. I will meet you at the pickup location." }]); setMessage(""); setNotice(""); }} className="mt-5 w-full rounded-xl border border-white/10 py-3 text-sm text-zinc-400">Reset demo</button>
+      <button type="button" onClick={() => { setRide(makeSample()); setPanel("ride"); setTab("upcoming"); setMessages([{ role: "chauffeur", text: "Hello! This is a sample ride conversation. I will meet you at the pickup location." }]); setMessage(""); setNotice(""); setAccepted(false); setBlocked(false); setReport(null);setReason("");setAlerts(false);setSound(false); }} className="mt-5 w-full rounded-xl border border-white/10 py-3 text-sm text-zinc-400">Reset demo</button>
     </div>
   );
 }

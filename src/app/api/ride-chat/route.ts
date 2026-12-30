@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "crypto";
+import nodemailer from "nodemailer";
 import { readSession, readDriverSession, readDispatchSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 import { guestTokenPattern, hashChatToken, isChatClosed, rideChatEnabled, rideChatBookingAllowed, uuidPattern } from "@/lib/ride-chat";
@@ -41,7 +43,7 @@ export async function POST(req: NextRequest) {
   } catch { return fail("Invalid request.", 400); }
 
   const op = clean(body.op);
-  if (!["list","send","send_code","verify_code"].includes(op)) return fail("Invalid action.", 400);
+  if (!["list","send","send_code","verify_code","accept_terms","block","report"].includes(op)) return fail("Invalid action.", 400);
   const db = supabaseAdmin();
   if (!db) return fail("Messaging is temporarily unavailable.", 503);
 
@@ -93,6 +95,7 @@ export async function POST(req: NextRequest) {
       [process.env.DISPATCH_EMAIL_2, process.env.DISPATCH_PASSWORD_2],
     ].some(([e, p]) => !!p && e?.trim().toLowerCase() === email);
     if (!(account?.active || (!account && envAccount))) return deny();
+    viewerId = email;
     sender = "dispatcher";
   } else return deny();
 
@@ -159,7 +162,50 @@ export async function POST(req: NextRequest) {
 
   const scope = { booking_id: bookingId, driver_id: driverId, channel };
 
+
+  // Safety state is derived only from the authorized booking and session.
+  const actorHash = createHash("sha256").update(sender + ":" + (sender === "customer" ? String(booking.client_id) : viewerId)).digest("hex");
+  const peer = channel === "guest" ? "customer:" + createHash("sha256").update(String(booking.client_id)).digest("hex") : "dispatch";
+  const consentScope = {...scope, actor_hash: actorHash, version: 1};
+  const blockScope = {driver_id:driverId,peer};
+  const [{data: consent,error: consentError},{data: block,error: blockError}] = await Promise.all([
+    db.from("ride_chat_consent").select("accepted_at").match(consentScope).maybeSingle(),
+    db.from("ride_chat_blocks").select("blocked_by").match(blockScope).maybeSingle(),
+  ]);
+  if (consentError || blockError) return fail("Messaging safety controls are temporarily unavailable.",503);
+  if (op === "accept_terms") {
+    if (closed || block) return fail("This conversation is closed or blocked.",409);
+    const {error} = await db.from("ride_chat_consent").upsert(consentScope,{onConflict:"booking_id,driver_id,channel,actor_hash,version",ignoreDuplicates:true});
+    return error ? fail("Could not save consent. Try again.",503) : reply({ok:true});
+  }
+  if (op === "block") {
+    const {error} = await db.from("ride_chat_blocks").upsert({...blockScope,client_id:channel === "guest" ? booking.client_id : null,blocked_by:sender},{onConflict:"driver_id,peer",ignoreDuplicates:true});
+    return error ? fail("Could not block this participant. Try again.",503) : reply({ok:true});
+  }
+  if (op === "report") {
+    const reason = clean(body.reason);
+    if (!["harassment","threats","sexual","spam","privacy","other"].includes(reason)) return fail("Select a report reason.",400);
+    const messageId = clean(body.messageId);
+    if (messageId) {
+      if (!uuidPattern.test(messageId)) return fail("Invalid message.",400);
+      const {data:m,error} = await db.from("ride_chat_messages").select("id").match(scope).eq("id",messageId).neq("sender",sender).maybeSingle();
+      if (error) return fail("Report temporarily unavailable.",503);
+      if (!m) return deny();
+    }
+    const reportScope = {...scope,reporter:sender,actor_hash:actorHash,subject_key:messageId || "participant",message_id:messageId || null,reason};
+    const {data:report,error} = await db.from("ride_chat_reports").upsert(reportScope,{onConflict:"booking_id,driver_id,channel,actor_hash,subject_key",ignoreDuplicates:true}).select("id").maybeSingle();
+    if (error) return fail("Could not submit the report. Try again.",503);
+    if (report && process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
+      try {
+        const mail = nodemailer.createTransport({service:"gmail",auth:{user:process.env.GMAIL_USER,pass:process.env.GMAIL_APP_PASSWORD}});
+        await mail.sendMail({from:process.env.GMAIL_USER,to:"info@jeanlimo.com",subject:"Jean Limo: new ride messaging safety report",text:"A safety report awaits review in the authenticated dispatch portal: https://jeanlimo.com/dispatch/ride-chat-reports . Report reference: "+report.id});
+      } catch { console.warn("Safety report saved; alert could not be delivered."); }
+    }
+    return reply({ok:true});
+  }
   if (op === "send") {
+    if (block) return fail("Messaging is blocked. Contact Jean Limo dispatch for ride assistance.",409);
+    if (!consent) return fail("Accept the ride messaging rules before sending content.",409);
     if (closed) return fail("This trip's conversation is closed.", 409);
     const nonce = clean(body.nonce);
     if (!uuidPattern.test(nonce)) return fail("Invalid message identifier.", 400);
@@ -204,5 +250,5 @@ export async function POST(req: NextRequest) {
       .neq("sender", sender).is("read_at", null).in("id", unread);
     if (readError) console.error("Ride chat receipt failed", readError.code);
   }
-  return reply({ ...context, messages });
+  return reply({ ...context, blocked: !!block, termsAccepted: !!consent, messages });
 }
