@@ -1,3 +1,4 @@
+import {hasReviewCookie, reviewRequest} from "@/lib/play-review";
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { formatDateTime } from "@/lib/booking";
@@ -5,6 +6,10 @@ import { readSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
+  if(hasReviewCookie()){
+    if(!req.headers.get('content-type')?.startsWith('application/json')||(req.headers.get('origin')&&req.headers.get('origin')!==req.nextUrl.origin))return NextResponse.json({error:'Not authorized'},{status:403});
+    return reviewRequest(await req.json());
+  }
   const session = readSession();
   if (!session) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const db = supabaseAdmin();

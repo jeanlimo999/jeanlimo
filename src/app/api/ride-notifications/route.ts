@@ -1,3 +1,4 @@
+import {hasReviewCookie, reviewNotifications} from "@/lib/play-review";
 import {NextRequest, NextResponse} from "next/server";
 import {supabaseAdmin} from "@/lib/supabase";
 import {rideChatEnabled} from "@/lib/ride-chat";
@@ -12,6 +13,7 @@ export async function POST(req:NextRequest){
   const raw=await req.text();if(raw.length>7000)return reply({error:"Request too large"},413);
   let body:Record<string,unknown>;
   try{body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))throw new Error();}catch{return reply({error:"Invalid request"},400);}
+  if(hasReviewCookie())return reviewNotifications(body);
   if(!isPushRole(body.role))return reply({error:"Invalid role"},400);
   const db=supabaseAdmin();if(!db)return reply({error:"Notifications temporarily unavailable"},503);
   const who=await notificationIdentity(db,body.role);

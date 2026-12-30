@@ -1,3 +1,4 @@
+import {hasReviewCookie, reviewBookings} from "@/lib/play-review";
 import { NextResponse } from "next/server";
 import { readSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -7,6 +8,7 @@ import { rideChatEnabled, rideChatBookingAllowed } from "@/lib/ride-chat";
 type DriverRow = { id: string; name?: string; phone?: string; vehicle?: string; photo_url?: string };
 
 export async function GET() {
+  if(hasReviewCookie())return reviewBookings();
   const session = readSession();
   if (!session) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const db = supabaseAdmin();

@@ -1,8 +1,10 @@
+import {hasReviewCookie, reviewMe} from "@/lib/play-review";
 import { NextResponse } from "next/server";
 import { readSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export async function GET() {
+  if(hasReviewCookie())return reviewMe();
   const session = readSession();
   if (!session) return NextResponse.json({ client: null }, { status: 401 });
   const db = supabaseAdmin();

@@ -1,3 +1,4 @@
+import {isReviewLogin, reviewLogin, REVIEW_COOKIE} from "@/lib/play-review";
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { bookingFromSession } from "@/lib/booking";
@@ -9,6 +10,10 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const email = normEmail(body.email);
+    if(isReviewLogin(email)) {
+      if(!req.headers.get("content-type")?.startsWith("application/json") || (req.headers.get("origin")&&req.headers.get("origin")!==req.nextUrl.origin))return NextResponse.json({error:"Not authorized"},{status:403});
+      return await reviewLogin(body.phone);
+    }
     const phone = String(body.phone || "");
     if (!email.includes("@") || last4(phone).length !== 4) {
       return NextResponse.json({ error: "Enter the email and phone from your booking." }, { status: 400 });
@@ -62,6 +67,7 @@ export async function POST(req: NextRequest) {
       },
     });
     res.cookies.set(COOKIE, token, sessionCookieOptions());
+    res.cookies.set(REVIEW_COOKIE,"",{path:"/",maxAge:0,httpOnly:true,sameSite:"strict",secure:process.env.NODE_ENV==="production"});
     return res;
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Login failed" }, { status: 500 });

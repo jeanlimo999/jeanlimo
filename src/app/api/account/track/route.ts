@@ -1,3 +1,4 @@
+import {hasReviewCookie, reviewTrack} from "@/lib/play-review";
 import { NextRequest, NextResponse } from "next/server";
 import { readSession } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -13,6 +14,7 @@ function isFresh(at: string | null | undefined): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  if(hasReviewCookie())return reviewTrack(req.nextUrl.searchParams.get('confirmation')||'');
   const session = readSession();
   if (!session) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const confirmation = req.nextUrl.searchParams.get("confirmation") || "";

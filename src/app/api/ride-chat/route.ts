@@ -1,3 +1,4 @@
+import {hasReviewCookie, reviewChat} from "@/lib/play-review";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import nodemailer from "nodemailer";
@@ -28,7 +29,6 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!rideChatEnabled()) return fail("Ride messaging is not enabled yet.", 503);
   if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json"))
     return fail("JSON required.", 415);
   const origin = req.headers.get("origin");
@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
     body = parsed;
   } catch { return fail("Invalid request.", 400); }
 
+  if(hasReviewCookie())return reviewChat(body);
+  if (!rideChatEnabled()) return fail("Ride messaging is not enabled yet.", 503);
   const op = clean(body.op);
   if (!["list","send","send_code","verify_code","accept_terms","block","report"].includes(op)) return fail("Invalid action.", 400);
   const db = supabaseAdmin();

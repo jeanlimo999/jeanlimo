@@ -1,3 +1,4 @@
+import {hasReviewCookie, isReviewLogin, reviewCheckout} from "@/lib/play-review";
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { makeConfirmationNumber } from "@/lib/booking";
@@ -9,6 +10,10 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    if(hasReviewCookie()||body.reviewOnly===true||isReviewLogin(body.passengerEmail)){
+      if(!req.headers.get('content-type')?.startsWith('application/json')||(req.headers.get('origin')&&req.headers.get('origin')!==req.nextUrl.origin))return NextResponse.json({error:'Not authorized'},{status:403});
+      return reviewCheckout(body);
+    }
     const {
       price,
       tipAmount,

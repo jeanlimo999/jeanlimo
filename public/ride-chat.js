@@ -46,6 +46,9 @@
     $("status").textContent = data.closed ? "Closed" : String(data.tripStatus || "Assigned").replace(/_/g, " ");
     latestSafety=data;
     $("safety").hidden=false;
+    $("review-chat").hidden=!data.review;
+    $("test-driver-reply").disabled=!data.review||!!data.closed||!!data.blocked||!data.termsAccepted||safetyBusy;
+    if(data.review)$("back").href="/app";
     $("chat-consent").hidden=!!data.termsAccepted || !!data.closed || !!data.blocked;
     $("block-user").disabled=!!data.blocked || safetyBusy;
     $("block-user").textContent=data.blocked ? "Participant blocked" : "Block participant";
@@ -161,6 +164,13 @@
     catch(e) { $("safety-result").textContent=e.message; return false; }
     finally {safetyBusy=false;}
   }
+  $("test-driver-reply").addEventListener("click",async()=>{
+    if(!latestSafety?.review||safetyBusy)return;
+    safetyBusy=true;
+    try{const r=await api("test_driver_reply");$("safety-result").textContent=r.pushDelivered?"Test reply saved and push accepted by the notification provider.":"Test reply saved. Enable device notifications to receive background alerts.";}
+    catch(e){$("safety-result").textContent=e.message;}
+    finally{safetyBusy=false;await refresh();}
+  });
   $("accept-rules").addEventListener("click",async()=>{
     if(await safetyAction("accept_terms")) {
       $("safety-result").textContent="Messaging rules accepted.";
@@ -179,7 +189,7 @@
   $("report-form").addEventListener("submit",async e=>{
     e.preventDefault();
     if(await safetyAction("report",{reason:$("report-reason").value,messageId:reportMessageId})){
-      $("report-form").hidden=true;$("safety-result").textContent="Report received. Jean Limo dispatch can review it. You can also block the participant.";
+      $("report-form").hidden=true;$("safety-result").textContent=latestSafety?.review?"Test report saved on the server only. No real dispatch staff was contacted.":"Report received. Jean Limo dispatch can review it. You can also block the participant.";
     }
   });
   $("composer").addEventListener("submit", async e => {
@@ -189,6 +199,7 @@
   });
   message.addEventListener("input",setControls);
   $("location").addEventListener("click", () => {
+    if(latestSafety?.review){if(ready&&confirm("Share the fictional test chauffeur location, not your actual GPS?"))send({kind:"location",lat:29.9844,lng:-95.3414}).then(refresh);return;}
     if (!ready || !navigator.geolocation || !confirm("Share your current location with this ride's other participant?")) return;
     navigator.geolocation.getCurrentPosition(async p => {
       if (await send({kind:"location",lat:p.coords.latitude,lng:p.coords.longitude})) await refresh();
