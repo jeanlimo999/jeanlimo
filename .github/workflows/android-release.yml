@@ -30,17 +30,48 @@ jobs:
         run: |
           mkdir -p android/app/src/main/res/drawable-nodpi
           cp public/jl-icon-512.png android/app/src/main/res/drawable-nodpi/jl_icon.png
-      - name: Build unsigned release bundle and lint
+      - name: Build unsigned release bundle, debug APK and lint
         working-directory: android
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-        run: gradle --no-daemon :app:bundleRelease :app:lintRelease
+        run: gradle --no-daemon :app:bundleRelease :app:assembleDebug :app:lintRelease
       - uses: actions/upload-artifact@v4
         with:
           name: jean-limo-android-release-unsigned
           path: |
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/reports/lint-results-release.html
+            android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Launch smoke test on Android emulator
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "::warning::Android emulator unavailable on this runner; on-device launch test still required"
+            exit 0
+          fi
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" 'emulator' 'platform-tools'
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n jeanlimo-smoke -k "$IMAGE" --force
+          "$ANDROID_HOME/emulator/emulator" -avd jeanlimo-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > "$RUNNER_TEMP/jeanlimo-emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 180 adb wait-for-device
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb logcat -c
+          adb shell am start -W -n com.jeanlimo.app/.MainActivity
+          sleep 9
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+          adb logcat -d -s AndroidRuntime > "$RUNNER_TEMP/jeanlimo-android-runtime.log"
+          if grep -q 'Process: com.jeanlimo.app' "$RUNNER_TEMP/jeanlimo-android-runtime.log"; then
+            cat "$RUNNER_TEMP/jeanlimo-android-runtime.log"
+            exit 1
+          fi
+          adb shell pidof com.jeanlimo.app
+          echo 'Launcher Activity started without an AndroidRuntime crash; physical device verification required.'
